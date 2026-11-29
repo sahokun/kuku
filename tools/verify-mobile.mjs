@@ -76,6 +76,8 @@ try {
    await evaluate(`document.querySelector('[data-open="${id}"]').click()`);await sleep(40);await fit(id+' '+width+'x'+height);
    if(id==='manual') for(const page of ['range','rows']){await evaluate(`document.querySelector('[data-manual-page="${page}"]').click()`);await fit('manual '+page+' '+width+'x'+height);}
    if(id==='route') for(const page of ['mix','final','rows']){await evaluate(`document.querySelector('[data-route-page="${page}"]').click()`);await fit('route '+page+' '+width+'x'+height);}
+   // A row card is a fixed cell of the grid, so its text can spill out of it without scrolling the page.
+   if(id==='route') await check(`[...document.querySelectorAll('.route-node')].every(n=>{const b=n.getBoundingClientRect();return [...n.children].filter(c=>!c.matches('button')).every(c=>{const a=c.getBoundingClientRect();return a.top>=b.top-1&&a.bottom<=b.bottom+1&&a.left>=b.left-1&&a.right<=b.right+1;});})`, 'route cards hold their text '+width+'x'+height);
    if(id==='challenge')for(const page of ['mixed','rows']){await evaluate(`document.querySelector('[data-course-page="${page}"]').click()`);await fit('challenge '+page+' '+width+'x'+height);}
   }
   acceptRoundSetup=false;

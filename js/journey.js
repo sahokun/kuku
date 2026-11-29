@@ -1,5 +1,7 @@
 window.KukuJourney = (() => {
     const $ = id => document.getElementById(id), R = KukuRewards, L = KukuLearning;
+    // What a cleared row's card starts: a row cleared before くだり existed still has its くだり to play.
+    const CLEARED_ROW_ACTIONS = Object.freeze({ challenge: 'もういちど 9もん', descending: 'くだりで あそぶ →' });
     function create({ state: s, start, show, save }) {
         let month = new Date(new Date().getFullYear(), new Date().getMonth(), 1), toastTimer, coursePage = 'rows';
         function toast(text) {
@@ -33,6 +35,17 @@ window.KukuJourney = (() => {
             }
             $('mission-reward').textContent = R.ensureDay(s).seal ? '✿ カレンダーに はなが さいたよ！' : `${list.length}つ できたら、カレンダーに はなが さくよ。`;
         }
+        /**
+         * 段のカードに出す、次にすることを返す。
+         * @returns {[string, string]} ふつうの言い方と、小さい画面で2行のカードに収める短い言い方
+         */
+        function rowStatus(r, done) {
+            if (done) return ['✓ クリア！', '✓ クリア'];
+            if (!r.introduced) return ['きいて おぼえる', 'きく'];
+            if (!r.ordered) return ['のぼり 9もん', 'のぼり'];
+            if (!r.descended) return ['くだり 9もん', 'くだり'];
+            return ['ばらばら 9もん', 'ばらばら'];
+        }
         function route() {
             const open = R.cleared(s), chosen = R.selected(s), trail = s.rewards.trail;
             $('route-list').replaceChildren();
@@ -42,11 +55,18 @@ window.KukuJourney = (() => {
                 const r = R.route(s, dan), done = open.includes(dan);
                 const card = document.createElement('article');card.className = `route-node${done ? ' cleared' : ''}${r.mastered === 9 && !r.repair ? ' mastered' : ''}`;card.dataset.dan = dan;
                 const heading = document.createElement('h3');heading.textContent = `${dan}のだん`;
-                const status = document.createElement('strong');status.className = 'route-badge';status.textContent = done ? '✓ クリア！' : !r.introduced ? 'きいて おぼえる' : !r.ordered ? 'じゅんばんに 9もん' : 'ばらばらで 9もん';
-                const stars = document.createElement('p');stars.textContent = `★ ${r.mastered} / 9${r.repair ? ' ・ おさらいしよう' : ''}`;
-                const button = document.createElement('button');button.dataset.rowStart = dan;button.textContent = done ? 'もういちど 9もん' : 'この だんで あそぶ →';
+                const status = document.createElement('strong');status.className = 'route-badge';for (const [text, className] of rowStatus(r, done).map((text, i) => [text, i ? 'route-badge-short' : 'route-badge-long'])) { const part = document.createElement('span');part.className = className;part.textContent = text;status.append(part); }
+                // Stamps like a school 九九 card: のぼり, くだり and ばらばら each passed.
+                const steps = [['の', 'のぼり', r.ordered], ['く', 'くだり', r.descended], ['ば', 'ばらばら', done]];
+                // The stamps share the stars' line so a small card keeps its three lines.
+                const stamps = document.createElement('p');stamps.className = 'route-stamps';
+                for (const [mark, , passed] of steps) { const stamp = document.createElement('span');stamp.textContent = mark;stamp.className = passed ? 'stamp done' : 'stamp';stamp.setAttribute('aria-hidden', 'true');stamps.append(stamp); }
+                const stars = document.createElement('span');stars.className = 'route-star-count';stars.textContent = `★ ${r.mastered} / 9${r.repair ? ' ・ おさらいしよう' : ''}`;stamps.append(stars);
+                const button = document.createElement('button');button.dataset.rowStart = dan;
+                const action = done && CLEARED_ROW_ACTIONS[R.rowPlan(s, dan).kind] || 'この だんで あそぶ →';
+                button.textContent = `${action} （できた：${steps.filter(x => x[2]).map(x => x[1]).join('・') || 'まだ なし'}）`;
                 button.onclick = () => { L.chooseDan(s, dan);save();start(R.rowPlan(s, dan)); };
-                card.append(heading,status,stars,button);$('route-list').append(card);
+                card.append(heading,status,stamps,button);$('route-list').append(card);
             }
             $('route-cleared').textContent = `${open.length} / 8だん クリア`;
             $('mix-choices').replaceChildren();
@@ -99,7 +119,7 @@ window.KukuJourney = (() => {
                 const button = document.createElement('button'), best = s.rewards.bests[c.id], open = R.available(s, c);
                 button.className = 'challenge-course';button.disabled = !open;button.dataset.course = c.id;button.hidden = coursePage === 'rows' ? !c.id.startsWith('dan-') : c.id.startsWith('dan-');
                 const title = document.createElement('strong'), record = document.createElement('span'), note = document.createElement('small');
-                title.textContent = c.title;record.textContent = best ? `ベスト ${best.score.toLocaleString()}てん` : open ? 'はじめの きろくを つくろう！' : c.test ? 'だんを クリアして ひらこう' : 'じゅんばんの あとで あそぼう';
+                title.textContent = c.title;record.textContent = best ? `ベスト ${best.score.toLocaleString()}てん` : open ? 'はじめの きろくを つくろう！' : c.test ? 'だんを クリアして ひらこう' : 'くだりの あとで あそぼう';
                 note.textContent = `${c.count}もん${c.test ? ` ・ ${c.pass}もんで クリア` : ''}${best ? ` ・ ${best.correct}/${best.count}もん ・ ${L.paceLabel(best.pace)}` : ''}`;
                 button.append(title, record, note);button.onclick = () => startCourse(c.id);$('challenge-list').append(button);
             }

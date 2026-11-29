@@ -21,10 +21,10 @@ test('challenge courses use their declared rows and the same unique questions on
   assert.notDeepEqual(a,b);
  }
 });
-test('challenge availability follows ordered practice for every row in that course',()=>{
- const s=state();assert.equal(R.available(s,R.course('dan-2')),false);s.ordered=[2];
+test('チャレンジは、コースの すべての段で くだりを終えると開く',()=>{
+ const s=state();assert.equal(R.available(s,R.course('dan-2')),false);s.ordered=[2];s.descended=[2];
  assert.equal(R.available(s,R.course('dan-2')),true);assert.equal(R.available(s,R.course('pair-2')),false);
- s.ordered.push(3);assert.equal(R.available(s,R.course('pair-2')),true);
+ s.ordered.push(3);s.descended.push(3);assert.equal(R.available(s,R.course('pair-2')),true);
 });
 test('high scores are separated by course and only complete exact courses can be recorded',()=>{
  const s=state();assert.equal(R.recordRun(s,'dan-2',answers('dan-2').slice(1)),null);
@@ -90,7 +90,7 @@ test('the route preserves earned stars while showing the need for review',()=>{
 
 test('preferred rows start independently and a perfect scrambled row unlocks mixing without granting mastery',()=>{
  const s=state();s.tutorial=true;s.focusDan=7;
- assert.equal(R.plan(s).dan,7);s.introduced=[7];assert.equal(R.plan(s).kind,'ordered');s.ordered=[7];assert.equal(R.plan(s).courseId,'dan-7');
+ assert.equal(R.plan(s).dan,7);s.introduced=[7];assert.equal(R.plan(s).kind,'ordered');s.ordered=[7];assert.equal(R.plan(s).kind,'descending');s.descended=[7];assert.equal(R.plan(s).courseId,'dan-7');
  const run=answers('dan-7');run[0].ok=false;R.recordRun(s,'dan-7',run);assert.deepEqual(R.cleared(s),[]);
  R.recordRun(s,'dan-7',answers('dan-7'));assert.deepEqual(R.cleared(s),[7]);assert.deepEqual([R.plan(s).kind,R.plan(s).dan,R.plan(s).next],['intro',8,true]);assert.deepEqual(s.problems,{});
  R.recordRun(s,'dan-3',answers('dan-3'));s.ordered.push(3);assert.equal(R.plan(s).kind,'mix');
@@ -264,4 +264,28 @@ test('まちがえて練習中に戻った問題は、期限の来たほかの�
  s.serial=100;
  Object.assign(L.record(s,{a:3,b:7}),{stage:0,hits:0,due:'2026-11-27',lastAt:now-600000,lastSerial:90,gap:3,history:[{at:now-600000,ok:false,ms:5000,kind:'random'}]});
  for(let i=0;i<5;i++)assert.ok(R.mixPlan(s,undefined,now,Math.random).queue.some(q=>q.a===3&&q.b===7));
+});
+test('のぼりを終えて まだクリアしていない段は、つぎに くだりを出す',()=>{
+ const s=state();s.tutorial=true;s.focusDan=4;s.introduced=[4];s.ordered=[4];
+ assert.deepEqual([R.plan(s).kind,R.plan(s).dan],['descending',4]);
+});
+test('くだりより前にクリアした段は クリアのまま残り、ホームは くだりを求めない',()=>{
+ const s=state();s.tutorial=true;s.focusDan=2;s.introduced=[2,3];s.ordered=[2,3];s.rewards.trail.cleared=[2,3];
+ assert.deepEqual(R.cleared(s),[2,3]);assert.equal(R.plan(s).kind,'mix');
+});
+test('くだりより前にクリアした段を カードから選ぶと、くだりを出す',()=>{
+ const s=state();s.tutorial=true;s.introduced=[2];s.ordered=[2];s.rewards.trail.cleared=[2];
+ assert.equal(R.rowPlan(s,2).kind,'descending');
+});
+test('段の記録は、くだりを終えたかを返す',()=>{
+ const s=state();s.descended=[5];
+ assert.deepEqual([R.route(s,5).descended,R.route(s,6).descended],[true,false]);
+});
+test('のぼりだけを終えた段の チャレンジは開かず、くだりを飛ばして段のクリアにならない',()=>{
+ const s=state();s.tutorial=true;s.introduced=[4];s.ordered=[4];
+ assert.equal(R.available(s,R.course('dan-4')),false);
+});
+test('くだりより前にクリアした段の チャレンジは、くだりをしていなくても開いたまま',()=>{
+ const s=state();s.introduced=[4];s.ordered=[4];s.rewards.trail.cleared=[4];
+ assert.equal(R.available(s,R.course('dan-4')),true);
 });

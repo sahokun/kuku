@@ -167,13 +167,22 @@ try {
     await check(`document.getElementById('round-name').textContent.includes('2のだん')`, 'second dan introduction');
     await evaluate('__advance(60000)');
     await click('continue');
-    await check(`document.getElementById('round-name').textContent.includes('じゅんばん')`, 'ordered recall');
+    await check(`document.getElementById('round-name').textContent.includes('のぼり')`, 'ordered recall');
     // New facts get no time limit and a miss waits for a tap, so the ordered round is finished by answering it.
     for (let i = 0; i < 9; i++)
         await evaluate(`__advance(50);(()=>{const n=document.getElementById('equation').textContent.match(/[0-9]+/g).map(Number);String(n[0]*n[1]).split('').forEach(d=>document.querySelector('[data-digit="'+d+'"]').click());__finishFeedback();})()`);
     await check(`KukuStore.state.ordered.includes(2) && !document.getElementById('result').hidden`, 'ordered round completes');
     await click('continue');
-    await check(`document.getElementById('round-name').textContent==='2のだんに ちょうせん'`, 'after the ordered round the row test follows');
+    await check(`document.getElementById('round-name').textContent.includes('くだり') && document.getElementById('equation').textContent==='2 × 9 ='`, 'after のぼり, くだり starts from ×9');
+    await evaluate(`__advance(50);(()=>{const n=document.getElementById('equation').textContent.match(/[0-9]+/g).map(Number);String(n[0]*n[1]).split('').forEach(d=>document.querySelector('[data-digit="'+d+'"]').click());__finishFeedback();})()`);
+    await check(`document.getElementById('equation').textContent==='2 × 8 ='`, 'くだり counts down');
+    await click('reveal');
+    await check(`document.getElementById('feedback').textContent.includes('2×9＝18。そこから 2を ひくと？')`, 'くだり hint subtracts from the fact just answered');
+    for (let i = 0; i < 8; i++)
+        await evaluate(`__advance(50);(()=>{const n=document.getElementById('equation').textContent.match(/[0-9]+/g).map(Number);String(n[0]*n[1]).split('').forEach(d=>document.querySelector('[data-digit="'+d+'"]').click());__finishFeedback();})()`);
+    await check(`KukuStore.state.descended.includes(2) && !document.getElementById('result').hidden`, 'くだり round completes');
+    await click('continue');
+    await check(`document.getElementById('round-name').textContent==='2のだんに ちょうせん'`, 'after くだり the row test follows');
     await shot('game');
     await check(`document.getElementById('reveal').getBoundingClientRect().bottom<=innerHeight`, '390x844 keypad and reveal fit');
     await check(`!document.getElementById('input-controls').hidden`, 'practice input');
@@ -262,7 +271,7 @@ try {
     await click('pause');await click('quit');
     await evaluate(`KukuStore.state.problems=JSON.parse(${JSON.stringify(routeRecords)});document.querySelector('[data-open="route"]').click()`);
     await evaluate(`document.querySelector('#route .back').click();document.querySelector('[data-open="challenge"]').click()`);
-    await check(`!document.querySelector('[data-course="dan-2"]').disabled && document.querySelector('[data-course="pair-2"]').disabled`, 'challenge courses follow ordered learning');
+    await check(`!document.querySelector('[data-course="dan-2"]').disabled && document.querySelector('[data-course="pair-2"]').disabled`, 'challenge courses open after くだり');
     await shot('challenges');
     await evaluate(`document.querySelector('[data-course="dan-2"]').click()`);
     await click('pause');await evaluate('__advance(10000)');await click('resume');
@@ -298,7 +307,7 @@ try {
     await check(`document.documentElement.scrollWidth<=innerWidth`, 'calendar fits 320px width');
     await evaluate(`document.querySelector('#calendar .back').click();document.querySelector('[data-open="challenge"]').click()`);
     await check(`document.documentElement.scrollWidth<=innerWidth`, 'challenge list fits 320px width');
-    await evaluate(`KukuStore.state.ordered.push(3);KukuStore.state.introduced.push(3);document.querySelector('#challenge .back').click();document.querySelector('[data-open="challenge"]').click();document.querySelector('[data-course="pair-2"]').click()`);
+    await evaluate(`KukuStore.state.ordered.push(3);KukuStore.state.descended.push(3);KukuStore.state.introduced.push(3);document.querySelector('#challenge .back').click();document.querySelector('[data-open="challenge"]').click();document.querySelector('[data-course="pair-2"]').click()`);
     const mixed=[];
     for(let i=0;i<10;i++){
       mixed.push(await evaluate(`document.getElementById('equation').textContent`));

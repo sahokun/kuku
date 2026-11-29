@@ -37,7 +37,7 @@ js/version.js     バージョンと「こうしん きろく」
 js/diagnostics.js URL が #diagnostics のときだけ動く入力の計測
 audio/tsumugi/    録音の MP3 と、file:// 用の同じ内容の JS、manifest
 tests/            Node の自動テスト
-tools/            起動済みの Chrome で動かすブラウザ検証（tools/README.md）
+tools/            起動済みの Chrome で動かすブラウザ検証と、学習の流れの模擬（tools/README.md）
 ```
 
 ### コマンド

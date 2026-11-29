@@ -101,7 +101,13 @@
         const base = size > 60 ? 5000 : size > 20 ? 3000 : 1000;
         return { base, speed, chain, total: base + speed + chain, label: ms <= 1500 ? 'すばやい！' : ms <= 3000 ? 'いいリズム！' : 'できた！' };
     }
-    function available(s, c) { return !!c && (c.test ? finalReady(s) : c.dans.every(a => s.ordered.includes(a))); }
+    function available(s, c) {
+        if (!c) return false;
+        if (c.test) return finalReady(s);
+        // A row course clears the row on 9/9, so it waits for くだり; rows cleared before くだり existed stay open.
+        const open = cleared(s);
+        return c.dans.every(a => s.descended.includes(a) || open.includes(a));
+    }
     function questions(c, random = Math.random) {
         // A fixed, balanced sample keeps final-test records comparable between runs.
         const list = c.id === 'final' ? c.dans.flatMap((a, row) => Array.from({ length: row < 2 ? 7 : 6 }, (_, i) => ({ a, b: (i + row * 2) % 9 + 1 }))) : c.id.startsWith('pair-') ? c.dans.flatMap((a, row) => Array.from({ length: 5 }, (_, i) => ({ a, b: (i * 2 + row) % 9 + 1 }))) : c.dans.flatMap(a => Array.from({ length: 9 }, (_, i) => ({ a, b: i + 1 })));
@@ -137,7 +143,7 @@
     }
     function route(s, dan) {
         const records = Array.from({ length: 9 }, (_, i) => s.problems[L.key(dan, i + 1)]);
-        return { dan, introduced: dan === 1 ? s.tutorial : s.introduced.includes(dan), ordered: s.ordered.includes(dan),
+        return { dan, introduced: dan === 1 ? s.tutorial : s.introduced.includes(dan), ordered: s.ordered.includes(dan), descended: s.descended.includes(dan),
             ready: records.filter(r => r?.everReady).length, mastered: records.filter(r => r?.mastered).length,
             repair: records.filter(r => r?.repair).length };
     }
@@ -152,7 +158,9 @@
     function rowPlan(s, dan) {
         if (!s.tutorial) return {kind: 'intro', dan: 1, count: 9, title: 'あそびかたを おぼえよう'};
         if (!s.introduced.includes(dan)) return {kind: 'intro', dan, count: 9, title: `${dan}のだんを きこう`};
-        if (!s.ordered.includes(dan)) return {kind: 'ordered', dan, count: 9, title: `${dan}のだんを じゅんばんに`};
+        if (!s.ordered.includes(dan)) return {kind: 'ordered', dan, count: 9, title: `${dan}のだんを のぼりで`};
+        // A row cleared before くだり existed stays cleared; its くだり is offered here but the home plan never asks for it.
+        if (!s.descended.includes(dan)) return {kind: 'descending', dan, count: 9, title: `${dan}のだんを くだりで`};
         return {kind: 'challenge', courseId: `dan-${dan}`, dans: [dan], count: 9, title: `${dan}のだん`, queue: questions(course(`dan-${dan}`))};
     }
     function mixPlan(s, dans = selected(s), now = Date.now(), random = Math.random) {

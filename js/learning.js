@@ -12,6 +12,8 @@
     const FLUENT_MS = 3000;
     // Plans where a slow ★2+ answer is chanted. Row clears, ordered runs and lessons allow counting; score courses and tests keep their length.
     const CHANT_PLANS = Object.freeze(['auto', 'mix', 'manual']);
+    // のぼり (×1→×9) and くだり (×9→×1) run one row in order, so the answer can be built from the previous one.
+    const ORDERED_PLANS = Object.freeze(['ordered', 'descending']);
     const answerTimes = Object.freeze({ first: Infinity, easy: 10000, normal: 5000, hard: 3000, robot: 1500 });
     function answerTime(pace) { return Object.hasOwn(answerTimes, pace) ? answerTimes[pace] : answerTimes.normal; }
     function answerDeadline(pace, firstDigitMs = null) {
@@ -28,7 +30,7 @@
         return day(new Date(y, m - 1, d + count, 12).getTime());
     }
     function fresh() {
-        return { version: VERSION, serial: 0, tutorial: false, focusDan: 2, introduced: [], ordered: [], problems: {}, days: {},
+        return { version: VERSION, serial: 0, tutorial: false, focusDan: 2, introduced: [], ordered: [], descended: [], problems: {}, days: {},
             settings: { sound: false, voice: true, motion: 0.65, volume: 0.55, pace: 'auto', paceVersion: 2 } };
     }
     const int = (v, lo, hi, fallback = lo) => Number.isInteger(v) && v >= lo && v <= hi ? v : fallback;
@@ -42,6 +44,7 @@
         s.focusDan = int(raw.focusDan, 2, 9, 2);
         s.introduced = [...new Set(Array.isArray(raw.introduced) ? raw.introduced.filter(n => Number.isInteger(n) && n >= 2 && n <= 9) : [])];
         s.ordered = [...new Set(Array.isArray(raw.ordered) ? raw.ordered.filter(n => Number.isInteger(n) && n >= 2 && n <= 9) : [])];
+        s.descended = [...new Set(Array.isArray(raw.descended) ? raw.descended.filter(n => Number.isInteger(n) && n >= 2 && n <= 9) : [])];
         const opts = raw.settings || {};
         if (opts.pace === 'auto' || Object.hasOwn(answerTimes, opts.pace)) s.settings.pace = opts.pace === 'normal' && opts.paceVersion !== 2 ? 'auto' : opts.pace;
         for (const name of ['sound', 'voice'])
@@ -119,7 +122,7 @@
     function roundPace(s, p, choice = s.settings.pace) {
         if (p.kind === 'intro') return 'first';
         if (Object.hasOwn(answerTimes, choice)) return choice;
-        const rows = p.dans || (p.kind === 'ordered' ? [p.dan] : s.introduced.filter(a => a <= p.dan));
+        const rows = p.dans || (ORDERED_PLANS.includes(p.kind) ? [p.dan] : s.introduced.filter(a => a <= p.dan));
         const pool = p.queue || (p.keys ? p.keys.map(id => { const [a,b] = id.split('x').map(Number);return {a,b}; }) : rows.flatMap(a => Array.from({length:9},(_,i)=>({a,b:i+1}))));
         let pace = 'normal';
         const times = [];
@@ -139,8 +142,16 @@
         }
         return pace;
     }
-    function hint(a, b) {
-        // Build the answer from the previous step instead of showing it.
+    /**
+     * ヒントの文を返す。答えは見せず、ひとつ前の九九から答えを作らせる。
+     * @param {number} a かけられる数（段）
+     * @param {number} b かける数
+     * @param {string} [planKind] ラウンドの種類。くだり（descending）では、直前に答えた a×(b+1) から aを ひかせる
+     * @returns {string} ヒントの文
+     */
+    function hint(a, b, planKind) {
+        // In くだり the fact just answered is a×(b+1); a×9 opens the round, so it falls back to adding.
+        if (planKind === 'descending' && b < 9) return `${a}×${b + 1}＝${a * (b + 1)}。そこから ${a}を ひくと？`;
         return b === 1 ? `${a}が 1つ。` : `${a}×${b - 1}＝${a * (b - 1)}。それに ${a}を たすと？`;
     }
     // Answers that judge the child: a hinted answer is practice, so it neither clears a miss nor counts as a recent result.
@@ -215,6 +226,7 @@
             r.gap = 3;
             return 'again';
         }
+        // Only recall out of order counts; のぼり may count once to start the checks, and くだり never does.
         if (!canCredit || !due || (kind !== 'random' && !(kind === 'ordered' && r.stage === 0 && r.hits === 0))) {
             r.lastSerial = s.serial;
             r.lastAt = now;
@@ -327,5 +339,5 @@
                     n++;
         return n;
     }
-    return { VERSION, FLUENT_MS, mapStars, shouldChant, isLastAnswerSlow, roundPace, nextStep, hint, paceLabel, answerTime, answerDeadline, key, day, plusDays, fresh, restore, record, daily, eligible, isDue, activeDan, danProgress, chooseDan, plan, submit, finishIntro, pick, status, countMastered };
+    return { VERSION, FLUENT_MS, ORDERED_PLANS, mapStars, shouldChant, isLastAnswerSlow, roundPace, nextStep, hint, paceLabel, answerTime, answerDeadline, key, day, plusDays, fresh, restore, record, daily, eligible, isDue, activeDan, danProgress, chooseDan, plan, submit, finishIntro, pick, status, countMastered };
 });
