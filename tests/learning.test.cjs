@@ -250,3 +250,29 @@ test('ヒントの回は、となえる案内の判定に使わない',()=>{
  const r={attempts:5,correct:5,stage:2,stars:2,due:'2026-11-16',history:[{at:now,ok:true,ms:1000,kind:'random'},{at:now,ok:true,ms:9000,kind:'hint'}]};
  assert.doesNotMatch(L.nextStep(r,now),/となえよう/);
 });
+test('くだりで正解しても、★の確かめに数えない', () => {
+ const s = L.fresh();
+ const change = L.submit(s, q, true, at(), 1000, 'descending');
+ assert.equal(change, 'practice');assert.equal(L.record(s, q).hits, 0);
+});
+test('のぼりの1回目のあとの くだりは、当日2回目の確かめに数えない', () => {
+ const s = L.fresh();L.submit(s, q, true, at(), 1000, 'ordered');s.serial += 5;
+ assert.equal(L.submit(s, q, true, at() + 31000, 1000, 'descending'), 'practice');
+ assert.equal(L.record(s, q).stage, 0);
+});
+test('くだりのヒントは、直前に答えた九九から aを ひかせる', () => {
+ assert.equal(L.hint(2, 3, 'descending'), '2×4＝8。そこから 2を ひくと？');
+});
+test('くだりの最初の ×9 のヒントは、のぼりと同じ たし算にする', () => {
+ assert.equal(L.hint(7, 9, 'descending'), L.hint(7, 9));
+});
+test('くだりを終えた段の記録が無い古いデータは、空の記録として読む', () => {
+ assert.deepEqual(L.restore({ version: 1, ordered: [2] }).descended, []);
+});
+test('くだりを終えた段の記録は、2〜9の重複しない段だけを残す', () => {
+ assert.deepEqual(L.restore({ version: 1, descended: [3, 3, 1, 10, '4', 5] }).descended, [3, 5]);
+});
+test('くだりの回答時間は、のぼりと同じく その段だけの記録で決める', () => {
+ const s = L.fresh();s.introduced = [2, 3];
+ assert.equal(L.roundPace(s, { kind: 'descending', dan: 3 }), L.roundPace(s, { kind: 'ordered', dan: 3 }));
+});

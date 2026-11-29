@@ -78,6 +78,7 @@ progress::-webkit-progress-value {background:var(--ink);border-radius:1px}progre
 .route-node p {font-size:10px;margin-top:3px;color:var(--muted)}
 .route-node.cleared {background:#222322;border-color:#222322;color:#fff8c1;box-shadow:3px 3px 0 #ed782a}
 .route-node.cleared::after,.route-node.cleared p {color:#ffe251}.route-node.cleared .route-badge {color:#ffe251}
+.route-node.cleared .route-stamps .stamp {background:transparent;border-color:#ffe251;color:#ffe251}.route-node.cleared .route-stamps .stamp.done {background:#ffe251;color:var(--ink)}
 .route-node.mastered {border-color:#9a6826}.route-node.mastered h3 {color:inherit}
 .route-node button {border-radius:8px}
 .mix-station,.final-station {background:#fffef4;border:2px solid var(--ink);border-radius:10px;box-shadow:none}
@@ -235,3 +236,14 @@ dialog {border:3px solid var(--ink);border-radius:12px;box-shadow:5px 5px 0 #ed7
 .dot-group:nth-child(2n) i {background:#3aa6a0}
 .dot-caption {margin:0;font-size:12px;font-weight:900;color:var(--ink);line-height:1.2}
 #stage-cheer {z-index:4}
+.route-badge-short {display:none}
+/* Narrow and short phones give a row card about 40px: two lines (name with next step, then stamps) fit where three overflow. */
+@media(max-width:349px) and (max-height:659px){
+ .route-node {grid-template-columns:auto 1fr;align-items:center;column-gap:6px;padding:3px 18px 3px 8px}
+ .route-node::after {top:50%;transform:translateY(-50%)}
+ .route-node h3 {grid-row:1;grid-column:1;font-size:16px;line-height:1.1}
+ .route-node .route-badge {grid-row:1;grid-column:2;margin-top:0}
+ .route-node .route-stamps {grid-row:2;grid-column:1/-1;margin:1px 0 0}
+ .route-stamps .stamp {width:14px;height:14px;font-size:8px}
+ .route-badge-long {display:none}.route-badge-short {display:inline}
+}

@@ -137,7 +137,7 @@
     }
     function route(s, dan) {
         const records = Array.from({ length: 9 }, (_, i) => s.problems[L.key(dan, i + 1)]);
-        return { dan, introduced: dan === 1 ? s.tutorial : s.introduced.includes(dan), ordered: s.ordered.includes(dan),
+        return { dan, introduced: dan === 1 ? s.tutorial : s.introduced.includes(dan), ordered: s.ordered.includes(dan), descended: s.descended.includes(dan),
             ready: records.filter(r => r?.everReady).length, mastered: records.filter(r => r?.mastered).length,
             repair: records.filter(r => r?.repair).length };
     }
@@ -152,7 +152,9 @@
     function rowPlan(s, dan) {
         if (!s.tutorial) return {kind: 'intro', dan: 1, count: 9, title: 'あそびかたを おぼえよう'};
         if (!s.introduced.includes(dan)) return {kind: 'intro', dan, count: 9, title: `${dan}のだんを きこう`};
-        if (!s.ordered.includes(dan)) return {kind: 'ordered', dan, count: 9, title: `${dan}のだんを じゅんばんに`};
+        if (!s.ordered.includes(dan)) return {kind: 'ordered', dan, count: 9, title: `${dan}のだんを のぼりで`};
+        // A row cleared before くだり existed stays cleared; its くだり is offered here but the home plan never asks for it.
+        if (!s.descended.includes(dan)) return {kind: 'descending', dan, count: 9, title: `${dan}のだんを くだりで`};
         return {kind: 'challenge', courseId: `dan-${dan}`, dans: [dan], count: 9, title: `${dan}のだん`, queue: questions(course(`dan-${dan}`))};
     }
     function mixPlan(s, dans = selected(s), now = Date.now(), random = Math.random) {

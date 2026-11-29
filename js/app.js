@@ -53,7 +53,7 @@
     }
     function voiceBanks(plan) {
         const rows = plan.queue ? plan.queue.map(q => q.a) : plan.keys ? plan.keys.map(key => Number(key.split('x')[0])) : plan.dans ||
-            (['intro', 'ordered'].includes(plan.kind) ? [plan.dan] : plan.kind === 'auto' ? s.introduced.filter(a => a > 1 && a <= plan.dan) : []);
+            (['intro', ...L.ORDERED_PLANS].includes(plan.kind) ? [plan.dan] : plan.kind === 'auto' ? s.introduced.filter(a => a > 1 && a <= plan.dan) : []);
         return ['messages', 'cue', ...[...new Set(rows)].map(a => 'dan-' + a)];
     }
     function syncSound() {
@@ -76,7 +76,7 @@
         const missions = R.missions(s), completed = missions.filter(m => m.done).length;
         $('home-mission-count').textContent = `${completed} / ${missions.length}`;
         $('home-mission-note').textContent = completed === missions.length ? 'できた！ はなが さいたよ' : 'あそんで はなを さかせよう';
-        $('auto-description').textContent = p.next ? 'あたらしい だんに ちょうせん！' : (p.kind === 'mix' ? `${p.dans.join('・')}のだんを まぜて 10もん。` : p.kind === 'route' ? 'すきな だんを えらんで、クリアを ふやそう。' : p.kind === 'intro' ? 'まずは こえを きいて、いっしょに いってみよう。' : p.kind === 'challenge' ? 'ばらばらの 9もん。ぜんぶ できたら クリア！' : 'この だんを、じゅんばんに れんしゅうしよう。');
+        $('auto-description').textContent = p.next ? 'あたらしい だんに ちょうせん！' : (p.kind === 'mix' ? `${p.dans.join('・')}のだんを まぜて 10もん。` : p.kind === 'route' ? 'すきな だんを えらんで、クリアを ふやそう。' : p.kind === 'intro' ? 'まずは こえを きいて、いっしょに いってみよう。' : p.kind === 'challenge' ? 'ばらばらの 9もん。ぜんぶ できたら クリア！' : p.kind === 'descending' ? 'くだり：9から 1へ、じゅんに こたえよう。' : 'のぼり：1から 9へ、じゅんに こたえよう。');
         $('daily-time').textContent = d.ms >= 600000 ? `${Math.floor(d.ms / 60000)}ふん ✓` : `${Math.floor(d.ms / 60000)} / 10ふん`;
         $('daily-progress').value = Math.min(600000, d.ms);
         $('daily-note').textContent = d.ms >= 600000 ? 'きょうも がんばったね！ また あした。' : 'きく・いう れんしゅうは、ゆっくりで OK。';
@@ -106,7 +106,7 @@
         }
         session?.recitation?.cancel();
         sound.cancelSpeech();
-        const rowDan = ['intro', 'ordered'].includes(p.kind) ? p.dan : p.courseId?.startsWith('dan-') ? p.dans[0] : 0;
+        const rowDan = ['intro', ...L.ORDERED_PLANS].includes(p.kind) ? p.dan : p.courseId?.startsWith('dan-') ? p.dans[0] : 0;
         if (rowDan >= 2) L.chooseDan(s, rowDan);
         session = { pace: chosenPace || L.roundPace(s, p), score: 0, speedPoints: 0, chainPoints: 0, answers: [], responses: [], bestCrossed: false, plan: p, index: 0, recent: [], correct: 0, combo: 0, changes: { ready: 0, reviewed: 0, mastered: 0 }, quick: 0, chanted: 0, elapsed: 0, questionMs: 0, phaseMs: 0, paused: false, phase: 'question', input: '', extended: false };
         R.ensureDay(s);
@@ -164,7 +164,7 @@
             finish();
             return;
         }
-        const q = session.plan.queue ? session.plan.queue[session.index] : ['intro', 'ordered'].includes(session.plan.kind) ? { a: session.plan.dan, b: session.index + 1 } : L.pick(s, session.plan, session.recent);
+        const q = session.plan.queue ? session.plan.queue[session.index] : session.plan.kind === 'descending' ? { a: session.plan.dan, b: 9 - session.index } : ['intro', 'ordered'].includes(session.plan.kind) ? { a: session.plan.dan, b: session.index + 1 } : L.pick(s, session.plan, session.recent);
         if (!q) {
             finish();
             return;
@@ -181,7 +181,7 @@
         session.phase = intro ? 'intro' : 'question';
         updateParade(session.index);
         $('game').classList.remove('correct', 'revealed');
-        $('round-name').textContent = session.plan.kind === 'mix' ? `${session.plan.dans.join('・')}のだんを まぜよう` : intro ? `${q.a}のだんを きこう` : session.plan.kind === 'ordered' ? `${q.a}のだんを じゅんばんに` : session.plan.kind === 'challenge' ? `${session.plan.title}に ちょうせん` : session.plan.kind === 'manual' ? 'じぶんの れんしゅう' : session.plan.dan < 10 ? `${session.plan.dan}のだんと おさらい` : 'きょうの10もん';
+        $('round-name').textContent = session.plan.kind === 'mix' ? `${session.plan.dans.join('・')}のだんを まぜよう` : intro ? `${q.a}のだんを きこう` : session.plan.kind === 'ordered' ? `${q.a}のだんを のぼりで` : session.plan.kind === 'descending' ? `${q.a}のだんを くだりで` : session.plan.kind === 'challenge' ? `${session.plan.title}に ちょうせん` : session.plan.kind === 'manual' ? 'じぶんの れんしゅう' : session.plan.dan < 10 ? `${session.plan.dan}のだんと おさらい` : 'きょうの10もん';
         $('counter').textContent = `${session.index + 1}もんめ / ${session.plan.count}`;
         $('round-progress').max = session.plan.count;
         $('round-progress').value = session.index;
@@ -253,7 +253,7 @@
         if (session.hinted) { answer(true); return; }
         session.hinted = true;
         showDots(session.q, false);
-        $('feedback').textContent = L.hint(session.q.a, session.q.b) + HINT_RULE;
+        $('feedback').textContent = L.hint(session.q.a, session.q.b, session.plan.kind) + HINT_RULE;
         $('reveal').textContent = 'こたえを きく';
         // A hint restarts a limited clock so the child can use it.
         if (Number.isFinite(L.answerTime(session.pace))) { session.questionMs = 0; session.extended = false; }
@@ -303,7 +303,7 @@
         session.review = R.ensureDay(s).reviewKeys.includes(L.key(session.q.a, session.q.b));
         const chant = L.shouldChant(s.problems[L.key(session.q.a, session.q.b)], ok, session.questionMs, session.plan.kind);
         if (chant) session.chanted++;
-        const change = L.submit(s, session.q, right, Date.now(), session.questionMs, session.copy ? 'intro' : helped ? 'hint' : session.plan.kind === 'ordered' ? 'ordered' : 'random');
+        const change = L.submit(s, session.q, right, Date.now(), session.questionMs, session.copy ? 'intro' : helped ? 'hint' : L.ORDERED_PLANS.includes(session.plan.kind) ? session.plan.kind : 'random');
         const quick = ok && !session.copy && session.questionMs <= L.FLUENT_MS;
         if (quick) session.quick++;
         session.justMastered = change === 'mastered';
@@ -435,6 +435,8 @@
             L.finishIntro(s, session.plan.dan);
         if (session.plan.kind === 'ordered' && session.index === 9 && !s.ordered.includes(session.plan.dan))
             s.ordered.push(session.plan.dan);
+        if (session.plan.kind === 'descending' && session.index === 9 && !s.descended.includes(session.plan.dan))
+            s.descended.push(session.plan.dan);
         if (session.index)
             L.daily(s, L.day()).games++;
         const complete = session.index === session.plan.count, intro = session.plan.kind === 'intro';
