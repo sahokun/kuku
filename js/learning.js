@@ -276,6 +276,12 @@
         const ready = group.filter(q => eligible(s, q.r, now));
         if (ready.length)
             group = ready;
+        else {
+            // While every due fact waits for its gap, facts already checked for today fill it; asking a waiting fact early restarts its wait.
+            const waitingFree = group.filter(q => !isDue(q.r, now));
+            if (waitingFree.length)
+                group = waitingFree;
+        }
         const spaced = group.filter(q => !recent.slice(-3).includes(q.id));
         if (spaced.length)
             group = spaced;

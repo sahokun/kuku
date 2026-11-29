@@ -31,6 +31,23 @@ test('manual practice keeps exactly the chosen rows or facts, even ones not intr
 test('a date crossing midnight uses calendar dates', () => { assert.equal(L.plusDays('2026-12-31', 1), '2027-01-01'); assert.equal(L.plusDays('2028-02-28', 1), '2028-02-29'); });
 test('restoration validates malformed records and preserves bounded history', () => { const s = L.restore({ version: 1, serial: -3, introduced: [2, 2, 99], problems: { '2x3': { stage: 99, hits: -2, history: [null, {}, { at: at(), ok: true }] } }, settings: { motion: 99 }, days: { oops: { ms: 50 } } }); assert.equal(s.serial, 0); assert.deepEqual(s.introduced, [2]); assert.equal(s.problems['2x3'].stage, 0); assert.equal(s.problems['2x3'].history.length, 1); assert.equal(s.settings.motion, 1); assert.deepEqual(s.days, {}); assert.deepEqual(L.restore({ version: 999 }), L.fresh()); });
 test('completed same-day learning persists after storage roundtrip', () => { const s = L.fresh(); twice(s); const copy = L.restore(JSON.parse(JSON.stringify(s))); assert.equal(copy.problems['2x3'].stage, 1); assert.equal(copy.problems['2x3'].due, '2026-09-29'); });
+test('じぶんで えらぶで1つの段を つづけて正解すると、9問すべてが ★1 になる', () => {
+    const s = L.fresh();
+    s.tutorial = true;
+    s.introduced = [2];
+    let now = at();
+    const recent = [];
+    for (let i = 0; i < 150; i++) {
+        const p = L.pick(s, { kind: 'manual', dans: [2] }, recent, now, () => .5);
+        if (!p)
+            break;
+        L.submit(s, p, true, now, 2000);
+        recent.push(L.key(p.a, p.b));
+        now += 2400;
+    }
+    for (let b = 1; b <= 9; b++)
+        assert.equal(s.problems[L.key(2, b)]?.everReady, true, `2x${b}`);
+});
 test('a recent practice answer restarts the spacing interval', () => {
     const s = L.fresh();
     L.submit(s, q, true, at(), 1000);
