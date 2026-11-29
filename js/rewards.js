@@ -6,6 +6,12 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (L) {
     'use strict';
     const MAX_ANSWER_MS = 86400000;
+    // The same nine ばらばら facts lose their freshness when repeated: after two misses in a row the home card offers one other round,
+    // and after four misses in a day it waits until tomorrow. A daily stop after two misses alone delayed the tests by about a week
+    // for a child who sometimes errs (tools/simulate-roadmap.cjs), since the new row's facts were then practised only twice a day.
+    const ROW_MISSES_IN_A_ROW = 2;
+    const ROW_MISSES_PER_DAY = 4;
+    const ROW_LOG_LIMIT = 100;
     const courses = [];
     for (let a = 2; a <= 9; a++) courses.push({ id: `dan-${a}`, dans: [a], title: `${a}のだん`, count: 9, pass: 9 });
     for (let a = 2; a <= 8; a += 2) courses.push({ id: `pair-${a}`, dans: [a, a + 1], title: `${a}・${a + 1}のだん`, count: 10 });
@@ -15,7 +21,7 @@
     const count = (v, max = 1e7) => Number.isInteger(v) && v >= 0 && v <= max ? v : 0;
     const dateOK = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && L.day(new Date(v + 'T12:00:00').getTime()) === v;
     const fresh = () => ({ version: 1, bests: {}, legacyBests: {}, days: {}, trail: { cleared: [], selected: [], mixed: [], rounds: 0, passed: false, passedAll: false }  });
-    const emptyDay = () => ({ ms: 0, games: 0, answers: 0, correct: 0, recited: 0, reviewed: 0, finished: 0, bestRoundCorrect: 0, mixRounds: 0, danClears: 0, missionVersion: 2, missions: [], reviewKeys: [], seal: false });
+    const emptyDay = () => ({ ms: 0, games: 0, answers: 0, correct: 0, recited: 0, reviewed: 0, finished: 0, bestRoundCorrect: 0, mixRounds: 0, danClears: 0, rowMisses: [], missionVersion: 2, missions: [], reviewKeys: [], seal: false });
     const missionIds = ['play', 'play-three', 'round-correct', 'review', 'recite', 'correct'];
     function restore(raw, learning) {
         const r = fresh();
@@ -42,6 +48,7 @@
                 d.missionVersion = v.missionVersion === 2 ? 2 : 0;
                 d.missions = [...new Set(Array.isArray(v.missions) ? v.missions.filter(id => missionIds.includes(id)) : [])].slice(0, 4);
                 d.reviewKeys = [...new Set(Array.isArray(v.reviewKeys) ? v.reviewKeys.filter(id => /^[2-9]x[1-9]$/.test(id)) : [])].slice(0, 72);
+                d.rowMisses = Array.isArray(v.rowMisses) ? v.rowMisses.filter(a => a === 0 || Number.isInteger(a) && a >= 2 && a <= 9).slice(-ROW_LOG_LIMIT) : [];
                 d.seal = v.seal === true;
                 r.days[date] = d;
             }
@@ -227,11 +234,13 @@
     /**
      * きょうの確かめが終わった日に すすめる、スコアのチャレンジの計画を返す。
      * きょう まだ遊んでいないコースのうち、記録の無いもの、前に遊んだ日が古いものの順に選ぶ。
-     * @returns {object|null} チャレンジの計画。遊べるコースが どれも きょう遊んだものなら null
+     * @param {number} [skipDan] 選ばないコースの段（ばらばらを休む段。0なら どれも選ぶ）
+     * @param {boolean} [canRepeat] true なら、きょう遊んだコースも選ぶ
+     * @returns {object|null} チャレンジの計画。選べるコースが無ければ null
      */
-    function restPlan(s, now = Date.now()) {
+    function restPlan(s, now = Date.now(), skipDan = 0, canRepeat = false) {
         const today = L.day(now), last = c => s.rewards.bests[c.id]?.last?.date || '';
-        const c = courses.filter(x => !x.test && available(s, x) && last(x) !== today).sort((x, y) => last(x).localeCompare(last(y)))[0];
+        const c = courses.filter(x => !x.test && available(s, x) && (canRepeat || last(x) !== today) && !x.dans.includes(skipDan)).sort((x, y) => last(x).localeCompare(last(y)))[0];
         return c ? {kind: 'challenge', courseId: c.id, title: c.title, dans: c.dans, count: c.count, queue: questions(c), rest: true} : null;
     }
     /**
@@ -246,9 +255,56 @@
         const wider = others.length ? mixPlan(s, [...chosen, ...others], now) : null;
         return wider && {...wider, others: true};
     }
+    /**
+     * 最後まで遊んだラウンドを、その日の ばらばらの記録（rowMisses）に足す。
+     * 落とした ばらばらは段の番号、それ以外のラウンド（合格した ばらばらを含む）は 0 を足す。0 は「続けて落とした」の区切りになる。
+     * @param {object} p 遊んだラウンドの計画
+     * @param {number} correct 正解した数
+     * @param {string} [date] 日付（YYYY-MM-DD）
+     */
+    function noteRound(s, p, correct, date = L.day()) {
+        const isMissedRow = p.kind === 'challenge' && !!p.courseId?.startsWith('dan-') && correct < p.count;
+        (s.rewards.days[date] ||= emptyDay()).rowMisses.push(isMissedRow ? p.dans[0] : 0);
+    }
+    /**
+     * その段の ばらばら（段のチャレンジ）を、いま ホームで すすめるのを休むかを返す。
+     * 最後まで答えて落とした回を数える。きょう続けて2回 落としたら、ほかのラウンドを1回 終えるまで休み、
+     * きょう4回 落としたら、あしたまで休む。
+     * @param {number} dan 段
+     * @returns {'later'|'tomorrow'|null} 休む長さ。休まないときは null
+     */
+    function rowRest(s, dan, now = Date.now()) {
+        const log = s.rewards.days[L.day(now)]?.rowMisses || [];
+        if (log.filter(a => a === dan).length >= ROW_MISSES_PER_DAY) return 'tomorrow';
+        let inRow = 0;
+        while (log[log.length - 1 - inRow] === dan) inRow++;
+        return inRow >= ROW_MISSES_IN_A_ROW ? 'later' : null;
+    }
+    /**
+     * ばらばらを休む段の代わりに すすめる計画を返す。
+     * まぜて（きょう進められる問題があるもの）→ その段を含まないチャレンジ → まぜて → きょう遊んだ チャレンジ の順。
+     * どれも無い（クリアした段が無い）ときは、その段の くだりを1回はさむ。
+     * @param {number} dan 休む段
+     * @param {'later'|'tomorrow'} until 休む長さ（説明の文に使う）
+     * @returns {object|null} 代わりの計画（detour: 段、detourUntil: 休む長さ）。くだりを はさんだ あとで代わりが無ければ null
+     */
+    function detourPlan(s, dan, until, now = Date.now()) {
+        const mix = mixPlan(s, undefined, now);
+        const review = mix && hasProgressToday(s, mix.dans, now) ? mix : widerMixPlan(s, mix, now);
+        const p = review || restPlan(s, now, dan) || mix || restPlan(s, now, dan, true);
+        if (p) return {...p, detour: dan, detourUntil: until};
+        // With no other row to play, くだり of the same row (in order, with hints) breaks the run once; it would loop if offered all day.
+        const log = s.rewards.days[L.day(now)]?.rowMisses || [];
+        return log.at(-1) === dan ? {kind: 'descending', dan, count: 9, title: `${dan}のだんを くだりで`, detour: dan, detourUntil: 'later'} : null;
+    }
+    /** 段の次のステップの計画を返す。休む ばらばらは、代わりの計画に替える（代わりが無ければ そのまま）。 */
+    function rowStepPlan(s, dan, now = Date.now()) {
+        const row = rowPlan(s, dan), until = row.kind === 'challenge' ? rowRest(s, dan, now) : null;
+        return until && detourPlan(s, dan, until, now) || row;
+    }
     function plan(s, now = Date.now()) {
         const dan = s.focusDan || 2;
-        if (!s.tutorial || !cleared(s).includes(dan)) return rowPlan(s, dan);
+        if (!s.tutorial || !cleared(s).includes(dan)) return rowStepPlan(s, dan, now);
         // Review the cleared rows first each day; after one finished mix, move on to a new row unless a row was cleared today.
         // A mix that cannot move any star or mixed fact today gives way at once: to a new row, an open test, or a score course.
         const d = s.rewards.days[L.day(now)], next = nextDan(s, dan), mix = mixPlan(s, undefined, now);
@@ -256,7 +312,10 @@
         // A hand-picked mix must not hide checks due in the other cleared rows, so they join this one mix.
         const review = selectedDone && widerMixPlan(s, mix, now) || mix;
         const reviewDone = !review || review === mix && selectedDone;
-        if (next && (!review || (reviewDone || d?.mixRounds >= 1) && !d?.danClears)) return {...rowPlan(s, next), next: true};
+        if (next && (!review || (reviewDone || d?.mixRounds >= 1) && !d?.danClears)) {
+            const step = rowStepPlan(s, next, now);
+            return step.detour ? step : {...step, next: true};
+        }
         // An open test comes after the day's first review mix, the same place a new row would take.
         const test = testPlan(s, now);
         if (test && (reviewDone || d?.mixRounds >= 1)) return test;
@@ -279,5 +338,5 @@
             return { date, number: i + 1, played: !!d?.answers, seal: !!d?.seal, ...(d || emptyDay()) };
         });
     }
-    return { fresh, restore, courses, course, available, questions, syncCalendar, ensureDay, missions, event, points, recordRun, route, calendar, cleared, selected, finalReady, rowPlan, mixPlan, finishMix, testPlan, hasProgressToday, widerMixPlan, restPlan, plan, nextDan, estimate };
+    return { fresh, restore, courses, course, available, questions, syncCalendar, ensureDay, missions, event, points, recordRun, route, calendar, cleared, selected, finalReady, rowPlan, mixPlan, finishMix, testPlan, hasProgressToday, widerMixPlan, restPlan, noteRound, rowRest, detourPlan, plan, nextDan, estimate };
 });
