@@ -85,7 +85,6 @@ async function captureAt({ width, height }) {
 await fs.mkdir(outDir, { recursive: true });
 await send('Runtime.enable');
 await send('Page.enable');
-await send('Page.bringToFront');
 await send('Emulation.setFocusEmulationEnabled', { enabled: true });
 const original = await call(key => localStorage.getItem(key), STORAGE_KEY);
 try {

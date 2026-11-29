@@ -1,6 +1,7 @@
 /**
  * 起動済みの Chrome のタブへ CDP で接続する、検証ツール用の小さな部品。
  * ブラウザやタブは作らない。対象のタブが無ければ、理由を示して失敗する。
+ * 接続したタブは前面に出す。前面にないタブでは Chrome がタイマーを絞り、録音の代わりの待ち時間などが進まないため。
  */
 
 const SEND_TIMEOUT_MS = 20000;
@@ -61,5 +62,6 @@ export async function connectTab(endpoint, target, { ignoreHash = false } = {}) 
         if (r.exceptionDetails) throw Error(`call failed: ${JSON.stringify(r.exceptionDetails)}`);
         return r.result.value;
     };
+    await send('Page.bringToFront');
     return { send, evaluate, call, close: () => ws.close(), errors, tab };
 }
