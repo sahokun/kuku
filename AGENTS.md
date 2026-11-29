@@ -45,6 +45,7 @@ tools/            起動済みの Chrome で動かすブラウザ検証・画面
 ```sh
 node --test --experimental-test-isolation=none tests/*.test.cjs   # 自動テスト（CI の learning と同じ）
 python3 -m http.server                                             # ローカル配信（index.html を直接開いても動く）
+python3 tools/serve.py 8791                                        # ブラウザ検証用の配信（キャッシュさせない。tools/README.md）
 ```
 
 ### 守ること

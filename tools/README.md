@@ -14,7 +14,7 @@ node tools/simulate-roadmap.cjs
 
 ## ブラウザ検証
 
-Node.jsからCDPで起動済みChromeへ接続します。対象はこのチェックアウトの `index.html` を直接開いた既存タブです。ブラウザやタブの起動・終了は行いません。タブの検索と接続は、どのスクリプトも `cdp.mjs` の `connectTab` を使います。ラウンドの開始の画面を自動で閉じる処理は、検証の手順に合わせて各スクリプトの側に置きます。
+Node.jsからCDPで起動済みChromeへ接続します。対象はこのチェックアウトの `index.html` を直接開いた既存タブです。ブラウザやタブの起動・終了は行いません。タブの検索と接続は、どのスクリプトも `cdp.mjs` の `connectTab` を使い、接続したタブを前面に出します。前面にないタブでは Chrome がタイマーを絞り、待ち時間が進まないためです。ラウンドの開始の画面を自動で閉じる処理は、検証の手順に合わせて各スクリプトの側に置きます。
 
 | スクリプト | 確認する内容 |
 | --- | --- |
@@ -39,6 +39,18 @@ Node 側の待ちの期限は `performance.now()`（単調な時計）で測り�
 ```sh
 node tools/verify-browser.mjs http://127.0.0.1:9222 file://wsl.localhost/Ubuntu-24.04/home/<ユーザー>/workspace/kuku/index.html
 ```
+
+### HTTP で配信して確かめる
+
+`serve.py` は、このチェックアウトを `Cache-Control: no-store` 付きで配信します（127.0.0.1 だけ）。`python3 -m http.server` はキャッシュの指示を出さないので、Chrome が前に読んだ JS を使い続け、コードを直したあとの確認が古い JS で動くことがあります。
+
+```sh
+python3 tools/serve.py 8791
+# Chrome で http://127.0.0.1:8791/index.html を開いてから
+node tools/verify-browser.mjs http://127.0.0.1:9222 http://127.0.0.1:8791/index.html
+```
+
+保存データ（localStorage）は配信元ごとに分かれ、`file://` で開いたタブどうしは同じ保存データを使います。別の作業で `file://` のタブを使っているときは、ポートを分けた HTTP で確かめると、保存データを取り合いません。
 
 スクリプトは同じタブを操作するため1本ずつ実行します。Windows Chromeへの接続でWindows版Node.jsを使う場合、スクリプトのパスもWindowsからアクセスできる形式で渡してください。
 
