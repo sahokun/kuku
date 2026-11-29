@@ -271,7 +271,7 @@ try {
     await click('pause');await click('quit');
     await evaluate(`KukuStore.state.problems=JSON.parse(${JSON.stringify(routeRecords)});document.querySelector('[data-open="route"]').click()`);
     await evaluate(`document.querySelector('#route .back').click();document.querySelector('[data-open="challenge"]').click()`);
-    await check(`!document.querySelector('[data-course="dan-2"]').disabled && document.querySelector('[data-course="pair-2"]').disabled`, 'challenge courses follow ordered learning');
+    await check(`!document.querySelector('[data-course="dan-2"]').disabled && document.querySelector('[data-course="pair-2"]').disabled`, 'challenge courses open after くだり');
     await shot('challenges');
     await evaluate(`document.querySelector('[data-course="dan-2"]').click()`);
     await click('pause');await evaluate('__advance(10000)');await click('resume');

@@ -119,7 +119,7 @@ window.KukuJourney = (() => {
                 const button = document.createElement('button'), best = s.rewards.bests[c.id], open = R.available(s, c);
                 button.className = 'challenge-course';button.disabled = !open;button.dataset.course = c.id;button.hidden = coursePage === 'rows' ? !c.id.startsWith('dan-') : c.id.startsWith('dan-');
                 const title = document.createElement('strong'), record = document.createElement('span'), note = document.createElement('small');
-                title.textContent = c.title;record.textContent = best ? `ベスト ${best.score.toLocaleString()}てん` : open ? 'はじめの きろくを つくろう！' : c.test ? 'だんを クリアして ひらこう' : 'のぼりの あとで あそぼう';
+                title.textContent = c.title;record.textContent = best ? `ベスト ${best.score.toLocaleString()}てん` : open ? 'はじめの きろくを つくろう！' : c.test ? 'だんを クリアして ひらこう' : 'くだりの あとで あそぼう';
                 note.textContent = `${c.count}もん${c.test ? ` ・ ${c.pass}もんで クリア` : ''}${best ? ` ・ ${best.correct}/${best.count}もん ・ ${L.paceLabel(best.pace)}` : ''}`;
                 button.append(title, record, note);button.onclick = () => startCourse(c.id);$('challenge-list').append(button);
             }

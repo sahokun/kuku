@@ -21,10 +21,10 @@ test('challenge courses use their declared rows and the same unique questions on
   assert.notDeepEqual(a,b);
  }
 });
-test('challenge availability follows ordered practice for every row in that course',()=>{
- const s=state();assert.equal(R.available(s,R.course('dan-2')),false);s.ordered=[2];
+test('チャレンジは、コースの すべての段で くだりを終えると開く',()=>{
+ const s=state();assert.equal(R.available(s,R.course('dan-2')),false);s.ordered=[2];s.descended=[2];
  assert.equal(R.available(s,R.course('dan-2')),true);assert.equal(R.available(s,R.course('pair-2')),false);
- s.ordered.push(3);assert.equal(R.available(s,R.course('pair-2')),true);
+ s.ordered.push(3);s.descended.push(3);assert.equal(R.available(s,R.course('pair-2')),true);
 });
 test('high scores are separated by course and only complete exact courses can be recorded',()=>{
  const s=state();assert.equal(R.recordRun(s,'dan-2',answers('dan-2').slice(1)),null);
@@ -280,4 +280,12 @@ test('くだりより前にクリアした段を カードから選ぶと、く�
 test('段の記録は、くだりを終えたかを返す',()=>{
  const s=state();s.descended=[5];
  assert.deepEqual([R.route(s,5).descended,R.route(s,6).descended],[true,false]);
+});
+test('のぼりだけを終えた段の チャレンジは開かず、くだりを飛ばして段のクリアにならない',()=>{
+ const s=state();s.tutorial=true;s.introduced=[4];s.ordered=[4];
+ assert.equal(R.available(s,R.course('dan-4')),false);
+});
+test('くだりより前にクリアした段の チャレンジは、くだりをしていなくても開いたまま',()=>{
+ const s=state();s.introduced=[4];s.ordered=[4];s.rewards.trail.cleared=[4];
+ assert.equal(R.available(s,R.course('dan-4')),true);
 });

@@ -29,6 +29,8 @@ const deadEnds = [];
 /** 1つの型の子を MAX_DAYS 日ぶん進め、節目の日と毎日の★の数を返す。 */
 function simulate(name) {
     const profile = profiles[name], rnd = seeded(7);
+    // The app shuffles ばらばら and mixes with Math.random; a fixed sequence keeps the docs' day counts reproducible.
+    Math.random = seeded(11);
     const s = L.fresh(); s.rewards = R.fresh();
     const milestones = { cleared: {}, finalReady: null, star3all: null };
     const days = [];

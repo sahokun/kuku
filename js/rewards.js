@@ -101,7 +101,13 @@
         const base = size > 60 ? 5000 : size > 20 ? 3000 : 1000;
         return { base, speed, chain, total: base + speed + chain, label: ms <= 1500 ? 'すばやい！' : ms <= 3000 ? 'いいリズム！' : 'できた！' };
     }
-    function available(s, c) { return !!c && (c.test ? finalReady(s) : c.dans.every(a => s.ordered.includes(a))); }
+    function available(s, c) {
+        if (!c) return false;
+        if (c.test) return finalReady(s);
+        // A row course clears the row on 9/9, so it waits for くだり; rows cleared before くだり existed stay open.
+        const open = cleared(s);
+        return c.dans.every(a => s.descended.includes(a) || open.includes(a));
+    }
     function questions(c, random = Math.random) {
         // A fixed, balanced sample keeps final-test records comparable between runs.
         const list = c.id === 'final' ? c.dans.flatMap((a, row) => Array.from({ length: row < 2 ? 7 : 6 }, (_, i) => ({ a, b: (i + row * 2) % 9 + 1 }))) : c.id.startsWith('pair-') ? c.dans.flatMap((a, row) => Array.from({ length: 5 }, (_, i) => ({ a, b: (i * 2 + row) % 9 + 1 }))) : c.dans.flatMap(a => Array.from({ length: 9 }, (_, i) => ({ a, b: i + 1 })));
