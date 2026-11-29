@@ -10,11 +10,13 @@ const CONNECT_TIMEOUT_MS = 5000;
  * 対象の URL を開いているタブへ接続する。
  * @param {string} endpoint CDP の接続先（例: http://127.0.0.1:9222）
  * @param {string} target 対象のタブの URL
- * @returns {Promise<{send: Function, evaluate: Function, close: Function, errors: object[]}>} CDP の操作
+ * @param {{ignoreHash?: boolean}} [options] ignoreHash が true なら、URL の # から後ろを比べない（#diagnostics などで開いたタブも対象にする）
+ * @returns {Promise<{send: Function, evaluate: Function, call: Function, close: Function, errors: object[], tab: object}>} CDP の操作と、接続したタブの情報（/json/list の1件）
  */
-export async function connectTab(endpoint, target) {
+export async function connectTab(endpoint, target, { ignoreHash = false } = {}) {
     const tabs = await (await fetch(`${endpoint}/json/list`, { signal: AbortSignal.timeout(CONNECT_TIMEOUT_MS) })).json();
-    const tab = tabs.find(t => t.type === 'page' && t.url === target);
+    const comparable = url => ignoreHash ? url.split('#')[0] : url;
+    const tab = tabs.find(t => t.type === 'page' && comparable(t.url) === comparable(target));
     if (!tab)
         throw Error(`Open ${target} in the existing debugging Chrome first. No browser or tab will be created.`);
     const ws = new WebSocket(tab.webSocketDebuggerUrl);
@@ -59,5 +61,5 @@ export async function connectTab(endpoint, target) {
         if (r.exceptionDetails) throw Error(`call failed: ${JSON.stringify(r.exceptionDetails)}`);
         return r.result.value;
     };
-    return { send, evaluate, call, close: () => ws.close(), errors };
+    return { send, evaluate, call, close: () => ws.close(), errors, tab };
 }
