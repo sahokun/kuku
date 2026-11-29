@@ -11,7 +11,7 @@
     // ★3 (しっかり おぼえた) means recalling, not counting: the later spaced checks must be answered this fast.
     const FLUENT_MS = 3000;
     // Plans where a slow ★2+ answer is chanted. Row clears, ordered runs and lessons allow counting; score courses and tests keep their length.
-    const CHANT_PLANS = Object.freeze(['auto', 'mix', 'manual']);
+    const CHANT_PLANS = Object.freeze(['mix', 'manual']);
     // のぼり (×1→×9) and くだり (×9→×1) run one row in order, so the answer can be built from the previous one.
     const ORDERED_PLANS = Object.freeze(['ordered', 'descending']);
     const answerTimes = Object.freeze({ first: Infinity, easy: 10000, normal: 5000, hard: 3000, robot: 1500 });
@@ -87,32 +87,11 @@
     function eligible(s, r, now) {
         return !r || !r.gap || day(now) > day(r.lastAt) || (s.serial - r.lastSerial >= r.gap && now - r.lastAt >= (r.gap === 5 ? 30000 : 0));
     }
-    function activeDan(s) {
-        const order = [...Array.from({ length: 10 - s.focusDan }, (_, i) => s.focusDan + i), ...Array.from({ length: s.focusDan - 2 }, (_, i) => 2 + i)];
-        for (const a of order) {
-            if (!s.introduced.includes(a) || Array.from({ length: 9 }, (_, i) => s.problems[key(a, i + 1)]).some(r => !r?.everReady))
-                return a;
-        }
-        return 10;
-    }
-    function danProgress(s, a) {
-        return Array.from({ length: 9 }, (_, i) => s.problems[key(a, i + 1)]).filter(r => r?.everReady).length;
-    }
     function chooseDan(s, a) {
         if (!Number.isInteger(a) || a < 2 || a > 9)
             return false;
         s.focusDan = a;
         return true;
-    }
-    function plan(s) {
-        if (!s.tutorial)
-            return { kind: 'intro', dan: 1, count: 9, title: '1のだんで はじめよう' };
-        const a = activeDan(s);
-        if (a < 10 && !s.introduced.includes(a))
-            return { kind: 'intro', dan: a, count: 9, title: `${a}のだんを きこう` };
-        if (a < 10 && !s.ordered.includes(a))
-            return { kind: 'ordered', dan: a, count: 9, title: `${a}のだんを じゅんばんに` };
-        return { kind: 'auto', dan: a, count: 10, title: a < 10 ? `${a}のだんと おさらい` : 'きょうの10もん' };
     }
     function mapStars(r) {
         return Math.max(int(r?.stars, 0, 3), r?.mastered === true ? 3 : Number.isInteger(r?.stage) && r.stage >= 2 && r.stage <= 4 ? 2 : r?.everReady === true || r?.stage === 1 ? 1 : 0);
@@ -122,7 +101,7 @@
     function roundPace(s, p, choice = s.settings.pace) {
         if (p.kind === 'intro') return 'first';
         if (Object.hasOwn(answerTimes, choice)) return choice;
-        const rows = p.dans || (ORDERED_PLANS.includes(p.kind) ? [p.dan] : s.introduced.filter(a => a <= p.dan));
+        const rows = p.dans || (ORDERED_PLANS.includes(p.kind) ? [p.dan] : []);
         const pool = p.queue || (p.keys ? p.keys.map(id => { const [a,b] = id.split('x').map(Number);return {a,b}; }) : rows.flatMap(a => Array.from({length:9},(_,i)=>({a,b:i+1}))));
         let pace = 'normal';
         const times = [];
@@ -273,42 +252,30 @@
         else if (!s.introduced.includes(dan))
             s.introduced.push(dan);
     }
+    /**
+     * じぶんで えらぶ練習（kind: 'manual'）の次の問題を選ぶ。段（p.dans）か問題（p.keys）の中から、
+     * 間をあけて確かめられるもの・期限の来たもの・まちがえたものを先に出し、直前の3問は避ける。
+     * @param {object} s 学習の状態
+     * @param {{kind: 'manual', dans?: number[], keys?: string[]}} p 練習の計画
+     * @param {string[]} [recent] このラウンドで出した問題のキー（古い順）
+     * @param {number} [now] いまの時刻（ミリ秒）
+     * @param {() => number} [random] 同じ優先度の問題を並べ替える乱数
+     * @returns {{a: number, b: number}|null} 次の問題。選べる問題が無ければ null
+     */
     function pick(s, p, recent = [], now = Date.now(), random = Math.random) {
-        const all = [], buffers = [];
+        const all = [];
         for (let a = 1; a <= 9; a++)
             for (let b = 1; b <= 9; b++) {
-                const id = key(a, b), r = s.problems[id];
-                if (p.kind === 'manual') {
-                    if (p.keys ? !p.keys.includes(id) : !p.dans.includes(a))
-                        continue;
-                }
-                else {
-                    if (a === 1 || a > p.dan || !s.introduced.includes(a))
-                        continue;
-                    if (!isDue(r, now)) {
-                        buffers.push({ a, b, id, r });
-                        continue;
-                    }
-                }
-                all.push({ a, b, id, r });
+                const id = key(a, b);
+                if (p.keys ? p.keys.includes(id) : p.dans.includes(a))
+                    all.push({ a, b, id, r: s.problems[id] });
             }
         if (!all.length)
             return null;
-        const reviewSlot = recent.length % 3 === 2;
-        let group = p.kind === 'manual' ? all : all.filter(q => reviewSlot ? q.a < p.dan : q.a === p.dan);
-        if (!group.length)
-            group = all;
+        let group = all;
         const ready = group.filter(q => eligible(s, q.r, now));
         if (ready.length)
             group = ready;
-        else if (p.kind !== 'manual') {
-            const otherDue = all.filter(q => eligible(s, q.r, now));
-            const buffer = buffers;
-            if (otherDue.length)
-                group = otherDue;
-            else if (buffer.length)
-                group = buffer;
-        }
         const spaced = group.filter(q => !recent.slice(-3).includes(q.id));
         if (spaced.length)
             group = spaced;
@@ -339,5 +306,5 @@
                     n++;
         return n;
     }
-    return { VERSION, FLUENT_MS, ORDERED_PLANS, mapStars, shouldChant, isLastAnswerSlow, roundPace, nextStep, hint, paceLabel, answerTime, answerDeadline, key, day, plusDays, fresh, restore, record, daily, eligible, isDue, activeDan, danProgress, chooseDan, plan, submit, finishIntro, pick, status, countMastered };
+    return { VERSION, FLUENT_MS, ORDERED_PLANS, mapStars, shouldChant, isLastAnswerSlow, roundPace, nextStep, hint, paceLabel, answerTime, answerDeadline, key, day, plusDays, fresh, restore, record, daily, eligible, isDue, chooseDan, submit, finishIntro, pick, status, countMastered };
 });

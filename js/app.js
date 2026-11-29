@@ -53,7 +53,7 @@
     }
     function voiceBanks(plan) {
         const rows = plan.queue ? plan.queue.map(q => q.a) : plan.keys ? plan.keys.map(key => Number(key.split('x')[0])) : plan.dans ||
-            (['intro', ...L.ORDERED_PLANS].includes(plan.kind) ? [plan.dan] : plan.kind === 'auto' ? s.introduced.filter(a => a > 1 && a <= plan.dan) : []);
+            (['intro', ...L.ORDERED_PLANS].includes(plan.kind) ? [plan.dan] : []);
         return ['messages', 'cue', ...[...new Set(rows)].map(a => 'dan-' + a)];
     }
     function syncSound() {
@@ -196,7 +196,7 @@
         session.phase = intro ? 'intro' : 'question';
         updateParade(session.index);
         $('game').classList.remove('correct', 'revealed');
-        $('round-name').textContent = session.plan.kind === 'mix' ? `${session.plan.dans.join('・')}のだんを まぜよう` : intro ? `${q.a}のだんを きこう` : session.plan.kind === 'ordered' ? `${q.a}のだんを のぼりで` : session.plan.kind === 'descending' ? `${q.a}のだんを くだりで` : session.plan.kind === 'challenge' ? `${session.plan.title}に ちょうせん` : session.plan.kind === 'manual' ? 'じぶんの れんしゅう' : session.plan.dan < 10 ? `${session.plan.dan}のだんと おさらい` : 'きょうの10もん';
+        $('round-name').textContent = session.plan.kind === 'mix' ? `${session.plan.dans.join('・')}のだんを まぜよう` : intro ? `${q.a}のだんを きこう` : session.plan.kind === 'ordered' ? `${q.a}のだんを のぼりで` : session.plan.kind === 'descending' ? `${q.a}のだんを くだりで` : session.plan.kind === 'challenge' ? `${session.plan.title}に ちょうせん` : 'じぶんの れんしゅう';
         $('counter').textContent = `${session.index + 1}もんめ / ${session.plan.count}`;
         $('round-progress').max = session.plan.count;
         $('round-progress').value = session.index;
