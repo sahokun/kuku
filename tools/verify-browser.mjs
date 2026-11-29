@@ -362,6 +362,9 @@ try {
       await check(`KukuStore.state.rewards.trail.passedAll===${mistakes===0} && KukuStore.state.rewards.bests['all-81'].correct===${81-mistakes} && KukuStore.state.rewards.bests.final.correct===45`, '81 test needs a perfect run and preserves 50-question record');
     }
 
+    // Every fact checked today and both tests passed: a mix could not move anything, so the home card offers a score course.
+    await evaluate(`(()=>{const ss=KukuStore.state,today=KukuLearning.day();for(let a=2;a<=9;a++)for(let b=1;b<=9;b++)Object.assign(KukuLearning.record(ss,{a,b}),{attempts:2,correct:2,stage:2,hits:2,everReady:true,lastReview:today,due:KukuLearning.plusDays(today,3)});document.querySelector('[data-open="route"]').click();document.getElementById('brand').click();})()`);
+    await check(`document.getElementById('auto-description').textContent.includes('きょうの たしかめは おわり') && /のだん$/.test(document.getElementById('recommendation-title').textContent)`, 'home offers a score course once the day has nothing left to check');
     await evaluate(`document.getElementById('brand').click();KukuStore.save()`);
     await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
     // Reload with real clocks and confirm that saved learning is restored.
