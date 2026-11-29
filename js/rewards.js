@@ -241,7 +241,7 @@
         // A mix that cannot move any star or mixed fact today gives way at once: to a new row, an open test, or a score course.
         const d = s.rewards.days[L.day(now)], next = nextDan(s, dan), mix = mixPlan(s, undefined, now);
         const reviewDone = !mix || !hasProgressToday(s, mix.dans, now);
-        if (next && (reviewDone || d?.mixRounds >= 1 && !d?.danClears)) return {...rowPlan(s, next), next: true};
+        if (next && (!mix || (reviewDone || d?.mixRounds >= 1) && !d?.danClears)) return {...rowPlan(s, next), next: true};
         // An open test comes after the day's first review mix, the same place a new row would take.
         const test = testPlan(s, now);
         if (test && (reviewDone || d?.mixRounds >= 1)) return test;

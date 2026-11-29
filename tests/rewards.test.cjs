@@ -344,3 +344,9 @@ test('きょうの確かめが終わっていて まだクリアしていない�
  s.rewards.trail.mixed=[2,3].flatMap(a=>Array.from({length:9},(_,i)=>L.key(a,i+1)));reviewedToday(s,'2026-10-01');
  assert.deepEqual([R.plan(s,at('2026-10-01')).kind,R.plan(s,at('2026-10-01')).dan],['intro',4]);
 });
+test('きょう段をクリアし 確かめも済んだ日は、新しい段ではなく チャレンジを すすめる',()=>{
+ const s=state();s.tutorial=true;s.focusDan=2;s.introduced=[2,3];s.ordered=[2,3];s.descended=[2,3];s.rewards.trail.cleared=[2,3];
+ s.rewards.trail.mixed=[2,3].flatMap(a=>Array.from({length:9},(_,i)=>L.key(a,i+1)));reviewedToday(s,'2026-10-01');R.ensureDay(s,'2026-10-01').danClears=1;
+ const p=R.plan(s,at('2026-10-01'));
+ assert.deepEqual([p.kind,p.rest],['challenge',true]);
+});
