@@ -1,31 +1,13 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { connectTab } from './cdp.mjs';
 const endpoint = process.argv[2] || 'http://127.0.0.1:9223';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Chrome on Windows opens a WSL checkout as file://wsl.localhost/..., which this path cannot produce; pass that URL as the second argument.
 const target = process.argv[3] || pathToFileURL(path.join(root, 'index.html')).href;
 console.log('Connecting to existing Chrome');
-const tabs = await (await fetch(`${endpoint}/json/list`, { signal: AbortSignal.timeout(5000) })).json();
-const tab = tabs.find(t => t.type === 'page' && t.url.split('#')[0] === target);
-if (!tab)
-    throw Error('Open index.html in the existing debugging Chrome before running this check. No browser or tab will be created.');
-const ws = new WebSocket(tab.webSocketDebuggerUrl);
-await new Promise((ok, no) => { const timer = setTimeout(() => no(Error('Chrome connection timeout')), 5000); ws.onopen = () => { clearTimeout(timer); ok(); }; ws.onerror = e => { clearTimeout(timer); no(e); }; });
-let sequence = 0;
-const pending = new Map(), errors = [];
-ws.onmessage = e => {
-    const m = JSON.parse(e.data);
-    if (m.method === 'Runtime.exceptionThrown')
-        errors.push(m.params.exceptionDetails);
-    if (pending.has(m.id)) {
-        const p = pending.get(m.id);
-        pending.delete(m.id);
-        clearTimeout(p.timer);
-        m.error ? p.no(Error(JSON.stringify(m.error))) : p.ok(m.result);
-    }
-};
-function send(method, params = {}) { return new Promise((ok, no) => { const id = ++sequence; const timer = setTimeout(() => { pending.delete(id); no(Error('timeout ' + method)); }, 20000); pending.set(id, { ok, no: error => no(Error(method + ': ' + error.message)), timer }); ws.send(JSON.stringify({ id, method, params })); }); }
+const { send, close, errors, tab } = await connectTab(endpoint, target, { ignoreHash: true });
 let acceptRoundSetup = true;
 async function evaluate(expression) {
     const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true, userGesture: true });
@@ -122,6 +104,6 @@ try {
  await evaluate(`${diagnosticOriginal===null?"localStorage.removeItem('kuku:diagnostics:learning:v1')":`localStorage.setItem('kuku:diagnostics:learning:v1',${JSON.stringify(diagnosticOriginal)})`}`);
  await check(`!window.KukuDiagnostics&&!document.getElementById('diag-panel')`,'ordinary play has no diagnostic instrumentation');
  if(originalURL!==target)await send('Page.navigate',{url:originalURL});
- ws.close();
+ close();
 }
 if(errors.length)throw Error(JSON.stringify(errors));
