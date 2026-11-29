@@ -1,6 +1,7 @@
 /**
  * 九九を おぼえるまでの ながれ（docs/learning.md）を、子どもの型ごとに日を進めて模擬する。
- * ホームのおすすめ（R.plan）だけを毎日10分遊ぶ子を想定し、app.js の後処理（finishIntro・のぼり/くだりの記録・recordRun・finishMix）を同じ順で行う。
+ * ホームのおすすめ（R.plan）だけを毎日10分遊ぶ子を想定し、app.js の処理（段の練習を始めるときの chooseDan、
+ * 終えたときの finishIntro・のぼり/くだりの記録・recordRun・finishMix・noteRound）を同じ順で行う。
  * 行き止まり（おすすめが無くなる日）があれば、終了コード1で知らせる。
  * 制限: 答えにかかる時間と正誤は単純な型で、実際の子どもとは違う。日数は目安にだけ使う。
  * 使い方: node tools/simulate-roadmap.cjs
@@ -34,11 +35,12 @@ function simulate(name) {
     const s = L.fresh(); s.rewards = R.fresh();
     const milestones = { cleared: {}, finalReady: null, passed: null, passedAll: null, star3all: null };
     const days = [];
-    let now = new Date('2026-12-01T17:00:00').getTime();
+    let now = new Date('2026-12-01T17:00:00').getTime(), correctInRound = 0;
     const answer = (q, kind) => {
         const id = L.key(q.a, q.b), n = s.problems[id]?.correct || 0;
         const ok = profile.ok(n, rnd), ms = profile.ms(n);
         L.submit(s, q, ok, now, ms, kind);
+        if (ok) correctInRound++;
         now += ms + (ok ? CORRECT_OVERHEAD_MS : WRONG_OVERHEAD_MS);
         return { ...q, ok, ms };
     };
@@ -46,8 +48,11 @@ function simulate(name) {
         const start = now, rounds = [];
         while (now - start < DAY_MS) {
             const p = R.plan(s, now);
+            correctInRound = 0;
             const label = p.kind + (p.dan ? p.dan : p.dans ? p.dans.join('') : '') + (p.courseId ? ':' + p.courseId : '');
             if (p.kind === 'route') { rounds.push('route'); deadEnds.push(`${name} ${day}日目`); break; }
+            const rowDan = ['intro', ...L.ORDERED_PLANS].includes(p.kind) ? p.dan : p.courseId?.startsWith('dan-') ? p.dans[0] : 0;
+            if (rowDan >= 2) L.chooseDan(s, rowDan);
             if (p.kind === 'intro') {
                 for (let b = 1; b <= 9; b++) { L.submit(s, { a: p.dan, b }, false, now, 0, 'intro'); now += INTRO_MS; }
                 L.finishIntro(s, p.dan);
@@ -70,6 +75,7 @@ function simulate(name) {
                 R.finishMix(s, p, answers, L.day(now));
             }
             else { rounds.push('unknown:' + p.kind); break; }
+            R.noteRound(s, p, correctInRound, L.day(now));
             L.daily(s, L.day(now)).games++;
             rounds.push(label);
         }

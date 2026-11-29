@@ -72,6 +72,7 @@
     /** ホームのおすすめの枠に出す、その練習の説明を返す。 */
     function describePlan(p) {
         if (p.next) return 'あたらしい だんに ちょうせん！';
+        if (p.detour) return p.detourUntil === 'tomorrow' ? `${p.detour}のだんの ばらばらは、また あした ちょうせんしよう！` : `これを したら、また ${p.detour}のだんの ばらばらに ちょうせん！`;
         if (p.rest) return 'きょうの たしかめは おわり！ チャレンジで ベストを めざそう。';
         if (p.test) { const c = R.course(p.courseId); return `テストが ひらいたよ！ ${c.pass === c.count ? 'ぜんぶ' : `${c.pass}もん`} せいかいで クリア。`; }
         // One line at 320px wide: a second line squeezes the hero above it. The rows are named on the game screen.
@@ -461,6 +462,7 @@
         if (complete) journey.event({ type: 'finish' });
         const record = session.plan.kind === 'challenge' ? R.recordRun(s, session.plan.courseId, session.answers, L.day(), session.pace) : null;
         R.finishMix(s, session.plan, session.answers);
+        if (complete) R.noteRound(s, session.plan, session.answers.filter(a => a.ok).length);
         journey.result(session, record);
         const course = R.course(session.plan.courseId);
         const passed = !!(complete && course?.pass && session.correct >= course.pass);

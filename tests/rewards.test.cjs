@@ -374,3 +374,57 @@ test('段を加えた まぜては、そのまま まぜての記録になる',(
  const p=R.plan(s,at('2026-10-01'));
  assert.equal(R.finishMix(s,p,p.queue.map(q=>({...q,ok:true,ms:2000})),'2026-10-01'),true);
 });
+function rowFailing(){const s=state();s.tutorial=true;s.focusDan=4;s.introduced=[2,3,4];s.ordered=[2,3,4];s.descended=[2,3,4];s.rewards.trail.cleared=[2,3];return s;}
+const dan4=s=>R.rowPlan(s,4);
+test('最後まで遊んだラウンドは、落とした ばらばらなら段の番号、それ以外は 0 として その日の記録に残る',()=>{
+ const s=rowFailing();
+ R.noteRound(s,dan4(s),8,'2026-10-01');R.noteRound(s,dan4(s),9,'2026-10-01');R.noteRound(s,{kind:'mix',dans:[2,3],count:10},3,'2026-10-01');
+ assert.deepEqual(s.rewards.days['2026-10-01'].rowMisses,[4,0,0]);
+});
+test('同じ段の ばらばらを続けて2回 落とすと、ほかのラウンドを1回 するまで休む',()=>{
+ const s=rowFailing(),now=at('2026-10-01');
+ R.noteRound(s,dan4(s),8,'2026-10-01');
+ assert.equal(R.rowRest(s,4,now),null);
+ R.noteRound(s,dan4(s),7,'2026-10-01');
+ assert.equal(R.rowRest(s,4,now),'later');
+ R.noteRound(s,{kind:'mix',dans:[2,3],count:10},10,'2026-10-01');
+ assert.equal(R.rowRest(s,4,now),null);
+});
+test('同じ段の ばらばらを1日に4回 落とすと、その日は もう すすめない',()=>{
+ const s=rowFailing(),now=at('2026-10-01');
+ for(let i=0;i<4;i++){R.noteRound(s,dan4(s),8,'2026-10-01');R.noteRound(s,{kind:'mix',dans:[2,3],count:10},10,'2026-10-01');}
+ assert.equal(R.rowRest(s,4,now),'tomorrow');
+ assert.equal(R.rowRest(s,4,at('2026-10-02')),null);
+});
+test('ばらばらを休む段の代わりに、まぜてを すすめ、終えたら また その段の ばらばらを すすめる',()=>{
+ const s=rowFailing(),now=at('2026-10-01');
+ R.noteRound(s,dan4(s),8,'2026-10-01');R.noteRound(s,dan4(s),8,'2026-10-01');
+ const p=R.plan(s,now);
+ assert.deepEqual([p.kind,p.detour,p.detourUntil],['mix',4,'later']);
+ R.noteRound(s,p,10,'2026-10-01');
+ assert.equal(R.plan(s,now).courseId,'dan-4');
+});
+test('その日は休む段の代わりの チャレンジには、その段を含むコースを選ばない',()=>{
+ const s=rowFailing(),now=at('2026-10-01');s.rewards.trail.mixed=[2,3].flatMap(a=>Array.from({length:9},(_,i)=>L.key(a,i+1)));
+ s.introduced=[2,3];reviewedToday(s,'2026-10-01');s.introduced=[2,3,4];
+ for(let i=0;i<4;i++){R.noteRound(s,dan4(s),8,'2026-10-01');R.noteRound(s,{kind:'mix',dans:[2,3],count:10},10,'2026-10-01');}
+ const p=R.plan(s,now);
+ assert.deepEqual([p.kind,p.detour,p.detourUntil],['challenge',4,'tomorrow']);
+ assert.ok(!p.dans.includes(4),p.courseId);
+});
+test('クリアした段が無いときは、その段の くだりを1回はさんでから ばらばらに もどる',()=>{
+ const s=state(),now=at('2026-10-01');s.tutorial=true;s.introduced=[2];s.ordered=[2];s.descended=[2];
+ const row=R.rowPlan(s,2);
+ R.noteRound(s,row,8,'2026-10-01');R.noteRound(s,row,8,'2026-10-01');
+ const p=R.plan(s,now);
+ assert.deepEqual([p.kind,p.dan,p.detour],['descending',2,2]);
+ R.noteRound(s,p,9,'2026-10-01');
+ assert.equal(R.plan(s,now).courseId,'dan-2');
+});
+test('ばらばらの記録は、保存データから読み直すとき 段の番号と 0 だけを残す',()=>{
+ const s=rowFailing();R.noteRound(s,dan4(s),8,'2026-10-01');
+ const raw=JSON.parse(JSON.stringify(s.rewards));raw.days['2026-10-01'].rowMisses.push(1,10,'4',null,0);
+ assert.deepEqual(R.restore(raw).days['2026-10-01'].rowMisses,[4,0]);
+ delete raw.days['2026-10-01'].rowMisses;
+ assert.deepEqual(R.restore(raw).days['2026-10-01'].rowMisses,[]);
+});
