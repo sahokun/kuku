@@ -34,6 +34,12 @@ node tools/verify-diagnostics.mjs http://127.0.0.1:9223
 
 Node 側の待ちの期限は `performance.now()`（単調な時計）で測ります。WSL では `Date.now()` が一時的に20秒ほど先へ跳ぶことがあり、期限を誤って切らせるためです。
 
+第2引数で、対象のタブの URL を渡せます。省略時は、このチェックアウトの `index.html` を `file://` で開いた URL です。Windows の Chrome で WSL のチェックアウトを開くと URL が `file://wsl.localhost/<ディストリビューション>/...` になり、WSL の Node.js が作る URL と一致しないので、そのときは開いているタブの URL を渡します。
+
+```sh
+node tools/verify-browser.mjs http://127.0.0.1:9222 file://wsl.localhost/Ubuntu-24.04/home/<ユーザー>/workspace/kuku/index.html
+```
+
 スクリプトは同じタブを操作するため1本ずつ実行します。Windows Chromeへの接続でWindows版Node.jsを使う場合、スクリプトのパスもWindowsからアクセスできる形式で渡してください。
 
 ## 保存データと後始末

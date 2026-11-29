@@ -198,12 +198,27 @@
         const open = cleared(s);
         return [...Array.from({length: 9 - dan}, (_, i) => dan + 1 + i), ...Array.from({length: dan - 2}, (_, i) => 2 + i)].find(a => !open.includes(a)) || null;
     }
+    /**
+     * まだ合格していないテストを、その日のおすすめにするときの計画を返す。
+     * 50問に合格するまでは50問、そのあとは81問。テストは4〜12分かかるので、50問と81問を合わせて1日に1回まで。
+     * @returns {object|null} テストの計画。テストが開いていない・両方合格した・きょう どちらかを受けたときは null
+     */
+    function testPlan(s, now = Date.now()) {
+        if (!finalReady(s)) return null;
+        const id = !s.rewards.trail.passed ? 'final' : !s.rewards.trail.passedAll ? 'all-81' : null;
+        if (!id || ['final', 'all-81'].some(test => s.rewards.bests[test]?.last?.date === L.day(now))) return null;
+        const c = course(id);
+        return {kind: 'challenge', courseId: id, title: c.title, dans: c.dans, count: c.count, queue: questions(c), test: true};
+    }
     function plan(s, now = Date.now()) {
         const dan = s.focusDan || 2;
         if (!s.tutorial || !cleared(s).includes(dan)) return rowPlan(s, dan);
         // Review the cleared rows first each day; after one finished mix, move on to a new row unless a row was cleared today.
         const d = s.rewards.days[L.day(now)], next = nextDan(s, dan), mix = mixPlan(s, undefined, now);
         if (next && (!mix || d?.mixRounds >= 1 && !d?.danClears)) return {...rowPlan(s, next), next: true};
+        // An open test comes after the day's first review mix, the same place a new row would take.
+        const test = testPlan(s, now);
+        if (test && (!mix || d?.mixRounds >= 1)) return test;
         return mix || {kind:'route', title:'つぎの だんを えらぼう'};
     }
     function estimate(s, p, now = Date.now()) {
@@ -222,5 +237,5 @@
             return { date, number: i + 1, played: !!d?.answers, seal: !!d?.seal, ...(d || emptyDay()) };
         });
     }
-    return { fresh, restore, courses, course, available, questions, syncCalendar, ensureDay, missions, event, points, recordRun, route, calendar, cleared, selected, finalReady, rowPlan, mixPlan, finishMix, plan, nextDan, estimate };
+    return { fresh, restore, courses, course, available, questions, syncCalendar, ensureDay, missions, event, points, recordRun, route, calendar, cleared, selected, finalReady, rowPlan, mixPlan, finishMix, testPlan, plan, nextDan, estimate };
 });

@@ -3,7 +3,8 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 const endpoint = process.argv[2] || 'http://127.0.0.1:9223';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const target = pathToFileURL(path.join(root, 'index.html')).href;
+// Chrome on Windows opens a WSL checkout as file://wsl.localhost/..., which this path cannot produce; pass that URL as the second argument.
+const target = process.argv[3] || pathToFileURL(path.join(root, 'index.html')).href;
 console.log('Connecting to existing Chrome');
 const tabs = await (await fetch(`${endpoint}/json/list`, { signal: AbortSignal.timeout(5000) })).json();
 const tab = tabs.find(t => t.type === 'page' && t.url === target);
@@ -72,6 +73,11 @@ try {
  for(const [width,height] of sizes){
   await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true});await sleep(150);
   await click('brand');await fit('home '+width+'x'+height);
+  // After a review mix the home card recommends the open test, whose description is longer.
+  await evaluate(`(()=>{const day=KukuRewards.ensureDay(KukuStore.state);window.__mixRounds=day.mixRounds;day.mixRounds=Math.max(1,day.mixRounds);document.querySelector('[data-open="route"]').click();document.getElementById('brand').click();})()`);
+  await check(`document.getElementById('recommendation-title').textContent==='50もん テスト'`, 'home shows the test recommendation '+width+'x'+height);
+  await fit('home test '+width+'x'+height);
+  await evaluate(`KukuRewards.ensureDay(KukuStore.state).mixRounds=window.__mixRounds;document.querySelector('[data-open="route"]').click();document.getElementById('brand').click();`);
   for(const id of ['menu','missions','records','route','challenge','calendar','manual','custom','map','table','settings']){
    await evaluate(`document.querySelector('[data-open="${id}"]').click()`);await sleep(40);await fit(id+' '+width+'x'+height);
    if(id==='manual') for(const page of ['range','rows']){await evaluate(`document.querySelector('[data-manual-page="${page}"]').click()`);await fit('manual '+page+' '+width+'x'+height);}

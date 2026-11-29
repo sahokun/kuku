@@ -62,6 +62,20 @@
         $('sound').style.opacity = s.settings.sound ? '1' : '.8';
         $('sound').querySelector('span').textContent = s.settings.sound ? 'おんがく あり' : 'おんがく なし';
     }
+    const PLAN_DESCRIPTIONS = Object.freeze({
+        route: 'すきな だんを えらんで、クリアを ふやそう。',
+        intro: 'まずは こえを きいて、いっしょに いってみよう。',
+        challenge: 'ばらばらの 9もん。ぜんぶ できたら クリア！',
+        descending: 'くだり：9から 1へ、じゅんに こたえよう。',
+        ordered: 'のぼり：1から 9へ、じゅんに こたえよう。'
+    });
+    /** ホームのおすすめの枠に出す、その練習の説明を返す。 */
+    function describePlan(p) {
+        if (p.next) return 'あたらしい だんに ちょうせん！';
+        if (p.test) { const c = R.course(p.courseId); return `テストが ひらいたよ！ ${c.pass === c.count ? 'ぜんぶ' : `${c.pass}もん`} せいかいで クリア。`; }
+        if (p.kind === 'mix') return `${p.dans.join('・')}のだんを まぜて 10もん。`;
+        return PLAN_DESCRIPTIONS[p.kind];
+    }
     function renderHome() {
         fx.setEnergy(.08);
         const p = R.plan(s), d = L.daily(s, L.day());
@@ -76,7 +90,7 @@
         const missions = R.missions(s), completed = missions.filter(m => m.done).length;
         $('home-mission-count').textContent = `${completed} / ${missions.length}`;
         $('home-mission-note').textContent = completed === missions.length ? 'できた！ はなが さいたよ' : 'あそんで はなを さかせよう';
-        $('auto-description').textContent = p.next ? 'あたらしい だんに ちょうせん！' : (p.kind === 'mix' ? `${p.dans.join('・')}のだんを まぜて 10もん。` : p.kind === 'route' ? 'すきな だんを えらんで、クリアを ふやそう。' : p.kind === 'intro' ? 'まずは こえを きいて、いっしょに いってみよう。' : p.kind === 'challenge' ? 'ばらばらの 9もん。ぜんぶ できたら クリア！' : p.kind === 'descending' ? 'くだり：9から 1へ、じゅんに こたえよう。' : 'のぼり：1から 9へ、じゅんに こたえよう。');
+        $('auto-description').textContent = describePlan(p);
         $('daily-time').textContent = d.ms >= 600000 ? `${Math.floor(d.ms / 60000)}ふん ✓` : `${Math.floor(d.ms / 60000)} / 10ふん`;
         $('daily-progress').value = Math.min(600000, d.ms);
         $('daily-note').textContent = d.ms >= 600000 ? 'きょうも がんばったね！ また あした。' : 'きく・いう れんしゅうは、ゆっくりで OK。';

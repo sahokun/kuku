@@ -32,7 +32,7 @@ function simulate(name) {
     // The app shuffles ばらばら and mixes with Math.random; a fixed sequence keeps the docs' day counts reproducible.
     Math.random = seeded(11);
     const s = L.fresh(); s.rewards = R.fresh();
-    const milestones = { cleared: {}, finalReady: null, star3all: null };
+    const milestones = { cleared: {}, finalReady: null, passed: null, passedAll: null, star3all: null };
     const days = [];
     let now = new Date('2026-12-01T17:00:00').getTime();
     const answer = (q, kind) => {
@@ -63,7 +63,7 @@ function simulate(name) {
             else if (p.kind === 'challenge') {
                 const answers = p.queue.map(q => answer(q, 'random'));
                 R.recordRun(s, p.courseId, answers, L.day(now));
-                if (answers.every(a => a.ok) && !milestones.cleared[p.dans[0]]) milestones.cleared[p.dans[0]] = day;
+                if (p.courseId.startsWith('dan-') && answers.every(a => a.ok) && !milestones.cleared[p.dans[0]]) milestones.cleared[p.dans[0]] = day;
             }
             else if (p.kind === 'mix') {
                 const answers = p.queue.map(q => answer(q, 'random'));
@@ -74,6 +74,8 @@ function simulate(name) {
             rounds.push(label);
         }
         if (!milestones.finalReady && R.finalReady(s)) milestones.finalReady = day;
+        if (!milestones.passed && s.rewards.trail.passed) milestones.passed = day;
+        if (!milestones.passedAll && s.rewards.trail.passedAll) milestones.passedAll = day;
         const stars = [0, 0, 0, 0];
         for (let a = 2; a <= 9; a++) for (let b = 1; b <= 9; b++) stars[L.mapStars(s.problems[L.key(a, b)])]++;
         if (!milestones.star3all && stars[3] === 72) milestones.star3all = day;
@@ -86,7 +88,7 @@ function simulate(name) {
 for (const name of Object.keys(profiles)) {
     const r = simulate(name);
     console.log(`== ${name}`);
-    console.log('段のクリアの日:', JSON.stringify(r.milestones.cleared), '/ テスト解放:', r.milestones.finalReady, '/ 72問すべて★3:', r.milestones.star3all);
+    console.log('段のクリアの日:', JSON.stringify(r.milestones.cleared), '/ テスト解放:', r.milestones.finalReady, '/ 50問合格:', r.milestones.passed, '/ 81問合格:', r.milestones.passedAll, '/ 72問すべて★3:', r.milestones.star3all);
     for (const d of r.days.slice(0, 14)) console.log(`  ${d.day}日目 ★0/1/2/3=${d.stars} ${d.plans}`);
     const late = r.days.filter(d => d.day % 5 === 0 && d.day > 14).map(d => `${d.day}日目 ${d.stars}`);
     console.log('  ' + late.join(' | '));
