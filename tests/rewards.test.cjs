@@ -289,3 +289,29 @@ test('くだりより前にクリアした段の チャレンジは、くだり�
  const s=state();s.introduced=[4];s.ordered=[4];s.rewards.trail.cleared=[4];
  assert.equal(R.available(s,R.course('dan-4')),true);
 });
+function testReady(){const s=state();s.tutorial=true;s.focusDan=9;s.introduced=[2,3,4,5,6,7,8,9];s.ordered=[...s.introduced];s.descended=[...s.introduced];s.rewards.trail.cleared=[...s.introduced];s.rewards.trail.mixed=s.introduced.flatMap(a=>Array.from({length:9},(_,i)=>L.key(a,i+1)));return s;}
+test('テストが開いた日でも、その日の はじめは まぜてで おさらいする',()=>{
+ const s=testReady();
+ assert.equal(R.plan(s,at('2026-10-01')).kind,'mix');
+});
+test('テストが開いていて その日に まぜてを1回したら、50問テストを おすすめにする',()=>{
+ const s=testReady();R.ensureDay(s,'2026-10-01').mixRounds=1;
+ const p=R.plan(s,at('2026-10-01'));
+ assert.deepEqual([p.courseId,p.count,p.test,p.queue.length],['final',50,true,50]);
+});
+test('50問テストを その日に受けたら、その日は もう テストを おすすめにしない',()=>{
+ const s=testReady();R.ensureDay(s,'2026-10-01').mixRounds=1;s.rewards.bests.final={score:1,correct:40,count:50,last:{date:'2026-10-01'}};
+ assert.equal(R.plan(s,at('2026-10-01')).kind,'mix');
+});
+test('50問テストに合格したら、つぎは81問テストを おすすめにする',()=>{
+ const s=testReady();R.ensureDay(s,'2026-10-02').mixRounds=1;s.rewards.trail.passed=true;s.rewards.bests.final={score:1,correct:46,count:50,last:{date:'2026-10-01'}};
+ assert.equal(R.plan(s,at('2026-10-02')).courseId,'all-81');
+});
+test('50問と81問の両方に合格したら、テストを おすすめにしない',()=>{
+ const s=testReady();R.ensureDay(s,'2026-10-02').mixRounds=1;s.rewards.trail.passed=true;s.rewards.trail.passedAll=true;
+ assert.equal(R.plan(s,at('2026-10-02')).kind,'mix');
+});
+test('50問テストに合格した日は、続けて81問テストを おすすめにしない',()=>{
+ const s=testReady();R.ensureDay(s,'2026-10-01').mixRounds=1;s.rewards.trail.passed=true;s.rewards.bests.final={score:1,correct:46,count:50,last:{date:'2026-10-01'}};
+ assert.equal(R.plan(s,at('2026-10-01')).kind,'mix');
+});

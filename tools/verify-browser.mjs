@@ -3,7 +3,8 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 const endpoint = process.argv[2] || 'http://127.0.0.1:9223';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const target = pathToFileURL(path.join(root, 'index.html')).href;
+// Chrome on Windows opens a WSL checkout as file://wsl.localhost/..., which this path cannot produce; pass that URL as the second argument.
+const target = process.argv[3] || pathToFileURL(path.join(root, 'index.html')).href;
 console.log('Connecting to existing Chrome');
 const tabs = await (await fetch(`${endpoint}/json/list`, { signal: AbortSignal.timeout(5000) })).json();
 const tab = tabs.find(t => t.type === 'page' && t.url === target);
@@ -333,7 +334,9 @@ try {
     await check(`document.documentElement.scrollWidth<=innerWidth`, 'branching route fits 320px');
     await click('mix-start');await click('pause');await click('quit');
     await check(`KukuStore.state.rewards.trail.rounds===1`, 'unfinished mix does not add a completed round');
-    await evaluate(`const ss=KukuStore.state;ss.rewards.trail.cleared=[2,3,4,5,6,7,8,9];ss.ordered=[2,3,4,5,6,7,8,9];ss.introduced=[...ss.ordered];ss.rewards.trail.mixed=ss.ordered.flatMap(a=>Array.from({length:9},(_,i)=>a+'x'+(i+1)));document.querySelector('[data-open="route"]').click()`);
+    await evaluate(`const ss=KukuStore.state;ss.rewards.trail.cleared=[2,3,4,5,6,7,8,9];ss.ordered=[2,3,4,5,6,7,8,9];ss.introduced=[...ss.ordered];ss.rewards.trail.mixed=ss.ordered.flatMap(a=>Array.from({length:9},(_,i)=>a+'x'+(i+1)));KukuRewards.ensureDay(ss).mixRounds=Math.max(1,KukuRewards.ensureDay(ss).mixRounds);document.getElementById('brand').click()`);
+    await check(`document.getElementById('recommendation-title').textContent==='50もん テスト' && document.getElementById('auto-description').textContent.includes('45もん せいかいで クリア')`, 'home recommends the open final test after a review mix');
+    await evaluate(`document.querySelector('[data-open="route"]').click()`);
     await click('final-start');
     await check(`document.getElementById('counter').textContent==='1もんめ / 50' && document.querySelectorAll('#parade-lights i').length===10`, 'final starts fifty questions with ten progress lamps');
     const finalRows=new Set();
