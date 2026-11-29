@@ -48,5 +48,16 @@ export async function connectTab(endpoint, target) {
         if (r.exceptionDetails) throw Error(`evaluate failed: ${JSON.stringify(r.exceptionDetails)}`);
         return r.result.value;
     };
-    return { send, evaluate, close: () => ws.close(), errors };
+    /**
+     * ページの中で関数を呼び、値を返す。引数はコードに埋め込まず値として渡すので、外から来た文字列でも式として解釈されない。
+     * @param {Function} fn ページで実行する関数（外の変数は参照できない）
+     * @param {...unknown} args JSON にできる引数
+     */
+    const call = async (fn, ...args) => {
+        const global = await send('Runtime.evaluate', { expression: 'globalThis' });
+        const r = await send('Runtime.callFunctionOn', { objectId: global.result.objectId, functionDeclaration: fn.toString(), arguments: args.map(value => ({ value })), returnByValue: true, awaitPromise: true, userGesture: true });
+        if (r.exceptionDetails) throw Error(`call failed: ${JSON.stringify(r.exceptionDetails)}`);
+        return r.result.value;
+    };
+    return { send, evaluate, call, close: () => ws.close(), errors };
 }

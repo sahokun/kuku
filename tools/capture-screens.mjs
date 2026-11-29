@@ -47,7 +47,7 @@ function parseSizes(text) {
 const sizes = parseSizes(options.sizes);
 const setupCode = options.setup ? await fs.readFile(options.setup, 'utf8') : null;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const { send, evaluate, close, errors } = await connectTab(endpoint, target);
+const { send, evaluate, call, close, errors } = await connectTab(endpoint, target);
 
 /** 読み込み直して、アプリの準備ができるまで待つ。 */
 async function reloadApp() {
@@ -63,7 +63,7 @@ async function reloadApp() {
 /** 保存を止めたうえで、保存データを value にする（null なら消す）。 */
 async function writeStorage(value) {
     await evaluate(`KukuStore.save=()=>true;KukuStore.queueSave=()=>{};`);
-    await evaluate(value === null ? `localStorage.removeItem('${STORAGE_KEY}')` : `localStorage.setItem('${STORAGE_KEY}',${JSON.stringify(value)})`);
+    await call((key, saved) => saved === null ? localStorage.removeItem(key) : localStorage.setItem(key, saved), STORAGE_KEY, value);
 }
 
 /** 1つの画面サイズで、指定のクリックをしてから撮り、スクロールせずに収まるかを返す。 */
@@ -71,7 +71,7 @@ async function captureAt({ width, height }) {
     await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: width < height });
     await sleep(SETTLE_MS);
     for (const selector of options.click) {
-        const found = await evaluate(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});if(!el)return false;el.click();return true;})()`);
+        const found = await call(css => { const el = document.querySelector(css); el?.click(); return !!el; }, selector);
         if (!found) throw Error(`--click: no element matches "${selector}" at ${width}x${height}`);
         await sleep(SETTLE_MS);
     }
@@ -87,13 +87,17 @@ await send('Runtime.enable');
 await send('Page.enable');
 await send('Page.bringToFront');
 await send('Emulation.setFocusEmulationEnabled', { enabled: true });
-const original = await evaluate(`localStorage.getItem('${STORAGE_KEY}')`);
+const original = await call(key => localStorage.getItem(key), STORAGE_KEY);
 try {
     if (options.fresh) {
         await writeStorage(null);
         await reloadApp();
     }
-    if (setupCode) await evaluate(`(async()=>{${setupCode}\n})()`);
+    // The developer's own setup file runs as given; replMode lets it use top-level await without wrapping it in more code.
+    if (setupCode) {
+        const r = await send('Runtime.evaluate', { expression: setupCode, replMode: true, awaitPromise: true, userGesture: true });
+        if (r.exceptionDetails) throw Error(`--setup failed: ${JSON.stringify(r.exceptionDetails)}`);
+    }
     for (const size of sizes) await captureAt(size);
     if (errors.length) throw Error(`page exceptions: ${JSON.stringify(errors)}`);
 } finally {
@@ -101,7 +105,7 @@ try {
     await send('Emulation.setFocusEmulationEnabled', { enabled: false });
     await send('Emulation.clearDeviceMetricsOverride');
     await reloadApp();
-    const restored = await evaluate(`localStorage.getItem('${STORAGE_KEY}')`);
+    const restored = await call(key => localStorage.getItem(key), STORAGE_KEY);
     close();
     if (restored !== original) throw Error('the saved data was not restored; check kuku:learning:v1 by hand');
     console.log('RESTORED saved data');

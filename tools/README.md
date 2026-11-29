@@ -49,7 +49,7 @@ node tools/verify-browser.mjs http://127.0.0.1:9222 file://wsl.localhost/Ubuntu-
 | 引数 | 内容 |
 | --- | --- |
 | 第1引数・第2引数 | CDP の接続先と、対象のタブの URL（ブラウザ検証と同じ） |
-| `--setup <file.js>` | ページの中で実行する JavaScript。`KukuStore.state` を書き換えて、見たい状態を作る |
+| `--setup <file.js>` | ページの中で実行する JavaScript。`KukuStore.state` を書き換えて、見たい状態を作る。ファイルの中身をそのまま評価する（`await` も書ける） |
 | `--fresh` | 保存データが無い状態（はじめて遊ぶ子）から始める |
 | `--click <selector>` | 画面サイズごとに、撮る前に順にクリックする要素。くり返して指定できる |
 | `--sizes <幅x高さ,...>` | 画面サイズ。省略時は `verify-mobile.mjs` と同じ8条件 |
@@ -63,7 +63,7 @@ JS
 node tools/capture-screens.mjs http://127.0.0.1:9222 <タブの URL> --setup /tmp/route-steps.js --click '[data-open="route"]' --click '[data-route-page="rows"]' --name route-steps
 ```
 
-サイズごとに、スクロールせずに収まれば `FITS`、収まらなければ `SCROLLS` と、スクリーンショットのパスを出します。最後に保存データを戻せたことを確かめて `RESTORED` を出します。途中で失敗しても戻します。アプリは離脱するときに今の状態を保存し直すので、戻す前に保存を止めてから書き戻し、読み込み直します。CDP の接続は `cdp.mjs` にあります。
+サイズごとに、スクロールせずに収まれば `FITS`、収まらなければ `SCROLLS` と、スクリーンショットのパスを出します。最後に保存データを戻せたことを確かめて `RESTORED` を出します。途中で失敗しても戻します。`--click` のセレクタと保存データは、コードの文字列に埋め込まず、値として関数に渡します（`cdp.mjs` の `call`）。アプリは離脱するときに今の状態を保存し直すので、戻す前に保存を止めてから書き戻し、読み込み直します。CDP の接続は `cdp.mjs` にあります。
 
 ## 保存データと後始末
 
