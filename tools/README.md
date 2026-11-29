@@ -42,6 +42,29 @@ node tools/verify-browser.mjs http://127.0.0.1:9222 file://wsl.localhost/Ubuntu-
 
 スクリプトは同じタブを操作するため1本ずつ実行します。Windows Chromeへの接続でWindows版Node.jsを使う場合、スクリプトのパスもWindowsからアクセスできる形式で渡してください。
 
+## 画面を撮る
+
+`capture-screens.mjs` は、保存データを差し替えた状態で、指定した画面を画面サイズごとに撮り、最後に保存データを元に戻します。ブラウザ検証と同じく、`index.html` を開いた既存のタブを使います。
+
+| 引数 | 内容 |
+| --- | --- |
+| 第1引数・第2引数 | CDP の接続先と、対象のタブの URL（ブラウザ検証と同じ） |
+| `--setup <file.js>` | ページの中で実行する JavaScript。`KukuStore.state` を書き換えて、見たい状態を作る |
+| `--fresh` | 保存データが無い状態（はじめて遊ぶ子）から始める |
+| `--click <selector>` | 画面サイズごとに、撮る前に順にクリックする要素。くり返して指定できる |
+| `--sizes <幅x高さ,...>` | 画面サイズ。省略時は `verify-mobile.mjs` と同じ8条件 |
+| `--name <名前>` | スクリーンショットのファイル名の先頭 |
+
+```sh
+cat > /tmp/route-steps.js <<'JS'
+const s = KukuStore.state;
+s.tutorial = true; s.introduced = [2, 3, 4, 5, 6]; s.ordered = [2, 3, 4, 5]; s.descended = [2, 3, 4]; s.rewards.trail.cleared = [2, 3, 7];
+JS
+node tools/capture-screens.mjs http://127.0.0.1:9222 <タブの URL> --setup /tmp/route-steps.js --click '[data-open="route"]' --click '[data-route-page="rows"]' --name route-steps
+```
+
+サイズごとに、スクロールせずに収まれば `FITS`、収まらなければ `SCROLLS` と、スクリーンショットのパスを出します。最後に保存データを戻せたことを確かめて `RESTORED` を出します。途中で失敗しても戻します。アプリは離脱するときに今の状態を保存し直すので、戻す前に保存を止めてから書き戻し、読み込み直します。CDP の接続は `cdp.mjs` にあります。
+
 ## 保存データと後始末
 
 検証に応じて学習状態・時計・音声処理を一時的に差し替えます。元の `kuku:learning:v1` を退避し、終了時の `finally` で保存状態を戻してページを再読み込みします。診断の検証では `kuku:diagnostics:learning:v1` も復元します。検証中は同じ配信元の別タブでアプリを操作しないでください。
