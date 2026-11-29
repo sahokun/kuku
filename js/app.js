@@ -74,6 +74,8 @@
         if (p.next) return 'あたらしい だんに ちょうせん！';
         if (p.rest) return 'きょうの たしかめは おわり！ チャレンジで ベストを めざそう。';
         if (p.test) { const c = R.course(p.courseId); return `テストが ひらいたよ！ ${c.pass === c.count ? 'ぜんぶ' : `${c.pass}もん`} せいかいで クリア。`; }
+        // One line at 320px wide: a second line squeezes the hero above it. The rows are named on the game screen.
+        if (p.others) return 'えらんで いない だんの たしかめも まぜて 10もん。';
         if (p.kind === 'mix') return `${p.dans.join('・')}のだんを まぜて 10もん。`;
         return PLAN_DESCRIPTIONS[p.kind];
     }

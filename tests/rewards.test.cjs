@@ -350,3 +350,27 @@ test('きょう段をクリアし 確かめも済んだ日は、新しい段で�
  const p=R.plan(s,at('2026-10-01'));
  assert.deepEqual([p.kind,p.rest],['challenge',true]);
 });
+test('まぜてに選んだ段の確かめが終わり、選んでいない段に確かめが残っていたら、その段を加えた まぜてを すすめる',()=>{
+ const s=testReady();s.rewards.trail.passed=true;s.rewards.trail.passedAll=true;reviewedToday(s,'2026-10-01');s.rewards.trail.selected=[2,3];
+ Object.assign(L.record(s,{a:7,b:8}),{due:'2026-10-01',lastReview:'2026-09-28'});
+ const p=R.plan(s,at('2026-10-01'));
+ assert.deepEqual([p.kind,p.others,p.dans],['mix',true,[2,3,7]]);
+ assert.deepEqual(s.rewards.trail.selected,[2,3]);
+});
+test('まぜてに選んだ段にも 選んでいない段にも確かめが無ければ、これまでどおり チャレンジを すすめる',()=>{
+ const s=testReady();s.rewards.trail.passed=true;s.rewards.trail.passedAll=true;reviewedToday(s,'2026-10-01');s.rewards.trail.selected=[2,3];
+ const p=R.plan(s,at('2026-10-01'));
+ assert.deepEqual([p.kind,p.rest],['challenge',true]);
+});
+test('まぜてに選んだ段に確かめが残っていれば、選んだ段だけの まぜてを すすめる',()=>{
+ const s=testReady();s.rewards.trail.passed=true;s.rewards.trail.passedAll=true;reviewedToday(s,'2026-10-01');s.rewards.trail.selected=[2,3];
+ for(const id of ['2x4','7x8'])Object.assign(s.problems[id],{due:'2026-10-01',lastReview:'2026-09-28'});
+ const p=R.plan(s,at('2026-10-01'));
+ assert.deepEqual([p.kind,p.others,p.dans],['mix',undefined,[2,3]]);
+});
+test('段を加えた まぜては、そのまま まぜての記録になる',()=>{
+ const s=testReady();reviewedToday(s,'2026-10-01');s.rewards.trail.selected=[2,3];
+ Object.assign(L.record(s,{a:7,b:8}),{due:'2026-10-01',lastReview:'2026-09-28'});
+ const p=R.plan(s,at('2026-10-01'));
+ assert.equal(R.finishMix(s,p,p.queue.map(q=>({...q,ok:true,ms:2000})),'2026-10-01'),true);
+});
