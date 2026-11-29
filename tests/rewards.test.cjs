@@ -315,3 +315,38 @@ test('50問テストに合格した日は、続けて81問テストを おすす
  const s=testReady();R.ensureDay(s,'2026-10-01').mixRounds=1;s.rewards.trail.passed=true;s.rewards.bests.final={score:1,correct:46,count:50,last:{date:'2026-10-01'}};
  assert.equal(R.plan(s,at('2026-10-01')).kind,'mix');
 });
+function reviewedToday(s,date){for(const a of s.introduced)for(let b=1;b<=9;b++){const r=L.record(s,{a,b});Object.assign(r,{attempts:2,correct:2,stage:2,hits:2,everReady:true,lastReview:date,due:L.plusDays(date,3)});}}
+test('まぜてで きょう進められる問題が無ければ、チャレンジを すすめる',()=>{
+ const s=testReady();s.rewards.trail.passed=true;s.rewards.trail.passedAll=true;reviewedToday(s,'2026-10-01');
+ const p=R.plan(s,at('2026-10-01'));
+ assert.deepEqual([p.kind,p.rest,p.courseId.startsWith('dan-')||p.courseId.startsWith('pair-')],['challenge',true,true]);
+});
+test('期限の来た確かめが1問でもあれば、まぜてを すすめる',()=>{
+ const s=testReady();s.rewards.trail.passed=true;s.rewards.trail.passedAll=true;reviewedToday(s,'2026-10-01');L.record(s,{a:7,b:8}).due='2026-10-01';L.record(s,{a:7,b:8}).lastReview='2026-09-28';
+ assert.equal(R.plan(s,at('2026-10-01')).kind,'mix');
+});
+test('まぜてで まだ正解していない種類があれば、まぜてを すすめる',()=>{
+ const s=testReady();reviewedToday(s,'2026-10-01');s.rewards.trail.mixed=s.rewards.trail.mixed.filter(id=>id!=='9x9');
+ assert.equal(R.plan(s,at('2026-10-01')).kind,'mix');
+});
+test('きょうの確かめが終わった日の チャレンジは、きょう遊んだコースを選ばない',()=>{
+ const s=testReady();s.rewards.trail.passed=true;s.rewards.trail.passedAll=true;reviewedToday(s,'2026-10-01');
+ s.rewards.bests['dan-2']={score:1,correct:9,count:9,last:{date:'2026-10-01'}};
+ assert.notEqual(R.plan(s,at('2026-10-01')).courseId,'dan-2');
+});
+test('きょうの確かめが終わり、チャレンジも ぜんぶ きょう遊んだら、まぜてを すすめる',()=>{
+ const s=testReady();s.rewards.trail.passed=true;s.rewards.trail.passedAll=true;reviewedToday(s,'2026-10-01');
+ for(const c of R.courses.filter(c=>!c.test))s.rewards.bests[c.id]={score:1,correct:1,count:c.count,last:{date:'2026-10-01'}};
+ assert.equal(R.plan(s,at('2026-10-01')).kind,'mix');
+});
+test('きょうの確かめが終わっていて まだクリアしていない段があれば、チャレンジより先に その段を すすめる',()=>{
+ const s=state();s.tutorial=true;s.focusDan=2;s.introduced=[2,3];s.ordered=[2,3];s.descended=[2,3];s.rewards.trail.cleared=[2,3];
+ s.rewards.trail.mixed=[2,3].flatMap(a=>Array.from({length:9},(_,i)=>L.key(a,i+1)));reviewedToday(s,'2026-10-01');
+ assert.deepEqual([R.plan(s,at('2026-10-01')).kind,R.plan(s,at('2026-10-01')).dan],['intro',4]);
+});
+test('きょう段をクリアし 確かめも済んだ日は、新しい段ではなく チャレンジを すすめる',()=>{
+ const s=state();s.tutorial=true;s.focusDan=2;s.introduced=[2,3];s.ordered=[2,3];s.descended=[2,3];s.rewards.trail.cleared=[2,3];
+ s.rewards.trail.mixed=[2,3].flatMap(a=>Array.from({length:9},(_,i)=>L.key(a,i+1)));reviewedToday(s,'2026-10-01');R.ensureDay(s,'2026-10-01').danClears=1;
+ const p=R.plan(s,at('2026-10-01'));
+ assert.deepEqual([p.kind,p.rest],['challenge',true]);
+});

@@ -210,15 +210,42 @@
         const c = course(id);
         return {kind: 'challenge', courseId: id, title: c.title, dans: c.dans, count: c.count, queue: questions(c), test: true};
     }
+    /**
+     * 段の問題に、きょう まぜてで進められるものが残っているかを返す。
+     * 進められるのは、★1までの確かめ・期限の来た確かめ（3秒を超えて期限が残ったものを含む）・まぜてで まだ正解していない種類。
+     * @param {number[]} dans 確かめる段
+     * @returns {boolean} 1問でも残っていれば true
+     */
+    function hasProgressToday(s, dans, now = Date.now()) {
+        const today = L.day(now);
+        return dans.some(a => Array.from({length: 9}, (_, i) => L.key(a, i + 1)).some(id => {
+            const r = s.problems[id];
+            if (!s.rewards.trail.mixed.includes(id) || !r || r.stage === 0) return true;
+            return L.isDue(r, now) && r.lastReview !== today;
+        }));
+    }
+    /**
+     * きょうの確かめが終わった日に すすめる、スコアのチャレンジの計画を返す。
+     * きょう まだ遊んでいないコースのうち、記録の無いもの、前に遊んだ日が古いものの順に選ぶ。
+     * @returns {object|null} チャレンジの計画。遊べるコースが どれも きょう遊んだものなら null
+     */
+    function restPlan(s, now = Date.now()) {
+        const today = L.day(now), last = c => s.rewards.bests[c.id]?.last?.date || '';
+        const c = courses.filter(x => !x.test && available(s, x) && last(x) !== today).sort((x, y) => last(x).localeCompare(last(y)))[0];
+        return c ? {kind: 'challenge', courseId: c.id, title: c.title, dans: c.dans, count: c.count, queue: questions(c), rest: true} : null;
+    }
     function plan(s, now = Date.now()) {
         const dan = s.focusDan || 2;
         if (!s.tutorial || !cleared(s).includes(dan)) return rowPlan(s, dan);
         // Review the cleared rows first each day; after one finished mix, move on to a new row unless a row was cleared today.
+        // A mix that cannot move any star or mixed fact today gives way at once: to a new row, an open test, or a score course.
         const d = s.rewards.days[L.day(now)], next = nextDan(s, dan), mix = mixPlan(s, undefined, now);
-        if (next && (!mix || d?.mixRounds >= 1 && !d?.danClears)) return {...rowPlan(s, next), next: true};
+        const reviewDone = !mix || !hasProgressToday(s, mix.dans, now);
+        if (next && (!mix || (reviewDone || d?.mixRounds >= 1) && !d?.danClears)) return {...rowPlan(s, next), next: true};
         // An open test comes after the day's first review mix, the same place a new row would take.
         const test = testPlan(s, now);
-        if (test && (!mix || d?.mixRounds >= 1)) return test;
+        if (test && (reviewDone || d?.mixRounds >= 1)) return test;
+        if (mix && reviewDone) return restPlan(s, now) || mix;
         return mix || {kind:'route', title:'つぎの だんを えらぼう'};
     }
     function estimate(s, p, now = Date.now()) {
@@ -237,5 +264,5 @@
             return { date, number: i + 1, played: !!d?.answers, seal: !!d?.seal, ...(d || emptyDay()) };
         });
     }
-    return { fresh, restore, courses, course, available, questions, syncCalendar, ensureDay, missions, event, points, recordRun, route, calendar, cleared, selected, finalReady, rowPlan, mixPlan, finishMix, testPlan, plan, nextDan, estimate };
+    return { fresh, restore, courses, course, available, questions, syncCalendar, ensureDay, missions, event, points, recordRun, route, calendar, cleared, selected, finalReady, rowPlan, mixPlan, finishMix, testPlan, hasProgressToday, restPlan, plan, nextDan, estimate };
 });

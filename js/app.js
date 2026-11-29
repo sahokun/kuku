@@ -72,6 +72,7 @@
     /** ホームのおすすめの枠に出す、その練習の説明を返す。 */
     function describePlan(p) {
         if (p.next) return 'あたらしい だんに ちょうせん！';
+        if (p.rest) return 'きょうの たしかめは おわり！ チャレンジで ベストを めざそう。';
         if (p.test) { const c = R.course(p.courseId); return `テストが ひらいたよ！ ${c.pass === c.count ? 'ぜんぶ' : `${c.pass}もん`} せいかいで クリア。`; }
         if (p.kind === 'mix') return `${p.dans.join('・')}のだんを まぜて 10もん。`;
         return PLAN_DESCRIPTIONS[p.kind];
@@ -481,7 +482,7 @@
         const dayMs = L.daily(s, L.day()).ms;
         $('result-time').textContent = `このかい ${Math.round(session.elapsed / 1000)}びょう ・ きょう ${Math.floor(dayMs / 60000)}ふん`;
         const enough = dayMs >= 600000;
-        $('continue').textContent = enough ? 'きょうは おしまい →' : session.plan.kind === 'challenge' ? 'だんを えらぶ →' : session.plan.kind === 'mix' ? (R.plan(s).next ? 'つぎの だんへ →' : 'つぎの 10もん →') : 'つぎの れんしゅう →';
+        $('continue').textContent = enough ? 'きょうは おしまい →' : session.plan.kind === 'challenge' && !session.plan.rest ? 'だんを えらぶ →' : session.plan.kind === 'mix' ? (R.plan(s).next ? 'つぎの だんへ →' : 'つぎの 10もん →') : 'つぎの れんしゅう →';
         $('finish').textContent = enough ? 'もうすこし あそぶ' : 'きょうは おしまい';
         $('continue').dataset.finish = String(enough);
         // A perfect round keeps its own heading; reaching ten minutes is told by the buttons and the message instead.
@@ -524,7 +525,8 @@
     $('answers-next').onclick = () => { answerPage++;renderAnswers(); };
     function follow() {
         const p = session?.plan;
-        if (p?.kind === 'challenge') { show('route'); return; }
+        // A score course the home card offered after the day's checks leads on to the next recommendation, not to the row list.
+        if (p?.kind === 'challenge' && !p.rest) { show('route'); return; }
         if (p?.kind === 'mix') { const nextPlan = R.plan(s); start(nextPlan.next ? nextPlan : R.mixPlan(s, p.dans)); return; }
         if (p?.kind === 'manual')
             start(p);
