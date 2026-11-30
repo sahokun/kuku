@@ -17,7 +17,8 @@ window.KukuJourney = (() => {
         }
         function startCourse(id) {
             const c = R.course(id);if (!R.available(s, c)) return;
-            start({ kind: 'challenge', courseId: id, title: c.title, dans: c.dans, count: c.count, queue: R.questions(c) });
+            // picked: the result's continue button returns to choosing instead of following the home card.
+            start({ kind: 'challenge', courseId: id, title: c.title, dans: c.dans, count: c.count, queue: R.questions(c), picked: true });
         }
         function startMission(id) {
             const d = R.ensureDay(s);
@@ -65,7 +66,11 @@ window.KukuJourney = (() => {
                 const button = document.createElement('button');button.dataset.rowStart = dan;
                 const action = done && CLEARED_ROW_ACTIONS[R.rowPlan(s, dan).kind] || 'この だんで あそぶ →';
                 button.textContent = `${action} （できた：${steps.filter(x => x[2]).map(x => x[1]).join('・') || 'まだ なし'}）`;
-                button.onclick = () => { L.chooseDan(s, dan);save();start(R.rowPlan(s, dan)); };
+                button.onclick = () => {
+                    // Picking a row skips the 1のだん tutorial for a child who already knows how to play; it stays playable above.
+                    if (!s.tutorial) L.finishIntro(s, 1);
+                    L.chooseDan(s, dan);save();start(R.rowPlan(s, dan));
+                };
                 card.append(heading,status,stamps,button);$('route-list').append(card);
             }
             $('route-cleared').textContent = `${open.length} / 8だん クリア`;

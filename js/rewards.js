@@ -170,6 +170,14 @@
         if (!s.descended.includes(dan)) return {kind: 'descending', dan, count: 9, title: `${dan}のだんを くだりで`};
         return {kind: 'challenge', courseId: `dan-${dan}`, dans: [dan], count: 9, title: `${dan}のだん`, queue: questions(course(`dan-${dan}`))};
     }
+    /**
+     * 問題の直近の答え（聞いただけの回を除く）が、ヒントで できた回かを返す。
+     * @param {object|undefined} r 問題の記録
+     * @returns {boolean} 直近がヒントの回なら true。記録が無い・聞いただけなら false
+     */
+    function isHintedLast(r) {
+        return r?.history.findLast(x => x.kind !== 'intro')?.kind === 'hint';
+    }
     function mixPlan(s, dans = selected(s), now = Date.now(), random = Math.random) {
         dans = [...new Set(dans)].filter(a => cleared(s).includes(a)).sort();
         if (dans.length < 2) return null;
@@ -178,8 +186,10 @@
         for (let i = 0; i < 10; i++) {
             // A fact back in practice (missed, or one check left today) comes first: slow but right answers keep
             // ★2 facts due for days, so being due alone would leave a missed fact to random tie-breaks.
+            // A fact last answered with the hint comes first too, so it is soon tried without the hint.
             const rank = q => {
-                const id = L.key(q.a, q.b), r = s.problems[id], practising = r?.stage === 0 && r.history.some(x => x.kind !== 'intro');
+                const id = L.key(q.a, q.b), r = s.problems[id];
+                const practising = r?.stage === 0 && r.history.some(x => x.kind !== 'intro') || isHintedLast(r);
                 return (r && !L.eligible(s, r, now) ? 100 : 0) + (practising ? 0 : 20) + (s.rewards.trail.mixed.includes(id) ? 10 : 0) + (L.isDue(r, now) ? 0 : 2) + q.tie;
             };
             const min = Math.min(...rows.values());
