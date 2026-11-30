@@ -265,6 +265,29 @@ test('まちがえて練習中に戻った問題は、期限の来たほかの�
  Object.assign(L.record(s,{a:3,b:7}),{stage:0,hits:0,due:'2026-11-27',lastAt:now-600000,lastSerial:90,gap:3,history:[{at:now-600000,ok:false,ms:5000,kind:'random'}]});
  for(let i=0;i<5;i++)assert.ok(R.mixPlan(s,undefined,now,Math.random).queue.some(q=>q.a===3&&q.b===7));
 });
+test('ヒントで答えた★の問題は、期限の来たほかの問題より先に次の混合10問に入る',()=>{
+ const s=state();s.rewards.trail.cleared=[2,3,4,5,7];s.rewards.trail.selected=[2,3,4,5,7];
+ const now=at('2026-11-27'),past=at('2026-11-20');
+ for(const a of [2,3,4,5,7])for(let b=1;b<=9;b++){
+  const id=L.key(a,b);s.rewards.trail.mixed.push(id);
+  Object.assign(L.record(s,{a,b}),{attempts:5,correct:5,stage:2,everReady:true,due:'2026-11-23',lastAt:past,lastSerial:0,gap:5,history:[{at:past,ok:true,ms:5000,kind:'random'}]});
+ }
+ s.serial=100;
+ Object.assign(L.record(s,{a:3,b:8}),{due:'2026-11-30',lastAt:now-600000,lastSerial:90,history:[{at:past,ok:true,ms:5000,kind:'random'},{at:now-600000,ok:true,ms:9000,kind:'hint'}]});
+ for(let i=0;i<5;i++)assert.ok(R.mixPlan(s,undefined,now,Math.random).queue.some(q=>q.a===3&&q.b===8));
+});
+test('ヒントの あとに じぶんで答えた問題は、ヒントの問題として先に出さない',()=>{
+ const s=state();s.rewards.trail.cleared=[2,3];
+ const now=at('2026-11-27'),past=at('2026-11-20');
+ for(const a of [2,3])for(let b=1;b<=9;b++){
+  s.rewards.trail.mixed.push(L.key(a,b));
+  Object.assign(L.record(s,{a,b}),{attempts:5,correct:5,stage:2,everReady:true,due:'2026-11-23',lastAt:past,lastSerial:0,gap:5,history:[{at:past,ok:true,ms:5000,kind:'random'}]});
+ }
+ s.serial=100;
+ Object.assign(L.record(s,{a:3,b:8}),{due:'2026-11-30',lastAt:now-600000,lastSerial:90,history:[{at:past,ok:true,ms:9000,kind:'hint'},{at:now-600000,ok:true,ms:5000,kind:'random'}]});
+ const p=R.mixPlan(s,undefined,now,()=>.5);
+ assert.equal(p.queue.filter(q=>q.a===3&&q.b===8).length,0);
+});
 test('のぼりを終えて まだクリアしていない段は、つぎに くだりを出す',()=>{
  const s=state();s.tutorial=true;s.focusDan=4;s.introduced=[4];s.ordered=[4];
  assert.deepEqual([R.plan(s).kind,R.plan(s).dan],['descending',4]);

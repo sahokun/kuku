@@ -8,6 +8,7 @@
     const minutes = n => `${n}${[1, 3, 4, 6, 8, 10].includes(n) ? 'ぷん' : 'ふん'}`;
     let answerPage = 0, pendingPlan = null;
     const backTargets = {}, roots = ['home', 'route', 'records', 'menu'];
+    const RESULT_SCREENS = Object.freeze(['result', 'result-details', 'result-answers']);
     const journey = KukuJourney.create({ state: s, start, show, save });
     const names = { new: 'まだ これから', learning: 'れんしゅうちゅう', ready: 'きょうの かくにん OK', review: '日を あけて かくにんちゅう', mastered: 'しっかり おぼえた！', repair: 'もういちど おさらい' };
     function save(defer = false) {
@@ -16,13 +17,15 @@
     }
     function show(id, returning = false) {
         if (!returning && id !== screen && !roots.includes(id) && !['game', 'result', 'result-details', 'result-answers'].includes(id) && !['game', 'result', 'result-details', 'result-answers'].includes(screen)) backTargets[id] = screen;
+        const isWithinResult = RESULT_SCREENS.includes(id) && RESULT_SCREENS.includes(screen);
         screen = id;
         const section = ['game', 'result', 'result-details', 'result-answers'].includes(id) ? null : id === 'calendar' && backTargets.calendar === 'missions' ? 'home' : ['map', 'calendar', 'challenge', 'records'].includes(id) ? 'records' : ['manual', 'custom', 'table', 'settings', 'menu', 'updates'].includes(id) ? 'menu' : id === 'route' ? 'route' : 'home';
         $('main-nav').hidden = !section;
         document.querySelectorAll('[data-nav]').forEach(b => { if (b.dataset.nav === section) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
         fx.setScene(id);
         document.querySelectorAll('.screen').forEach(el => el.hidden = el.id !== id);
-        if (id !== 'game') {
+        // Opening the result's details keeps the closing words and music going: they belong to the same result.
+        if (id !== 'game' && !isWithinResult) {
             sound.stop();
             sound.cancelSpeech();
         }
@@ -86,6 +89,8 @@
         sound.warm(voiceBanks(p));
         $('recommendation-title').textContent = p.title;
         $('choose-course').hidden = p.kind === 'route';
+        // During the tutorial, say that choosing a row skips it (the route cards do so).
+        $('choose-course').textContent = s.tutorial ? 'ほかの だんを えらぶ →' : 'あそびかたを とばして だんを えらぶ →';
         $('auto-start').textContent = p.kind === 'route' ? 'だんを えらぶ ▶' : p.kind === 'intro' ? 'きいてみる ▶' : 'はじめる ▶';
         const span = p.kind === 'intro' ? [2, 3] : R.estimate(s, p) || [2, 4];
         $('round-estimate').textContent = p.kind === 'route' ? 'すきな だんから' : `${p.count || 9}もん・やく ${span[0]}〜${minutes(span[1])}`;
@@ -434,6 +439,8 @@
         hideDots();
         setKeys(true);
         sound.effect('ready');
+        // The same opening words as every other round, so the tutorial already shows how a question sounds.
+        sound.speak(session.q.q_speak || session.q.q_read);
     }
     function advanceIntro() {
         if (!session || session.phase !== 'intro' || session.paused || session.recitation)
@@ -458,6 +465,8 @@
         if (session.index)
             L.daily(s, L.day()).games++;
         const complete = session.index === session.plan.count, intro = session.plan.kind === 'intro';
+        // 2〜9のだんの「きく」は きくだけの回で、こたえないので「はなまる！」に しない。
+        const isListenOnly = intro && session.plan.dan !== 1;
         const perfect = complete && !intro && session.correct === session.plan.count;
         if (complete) journey.event({ type: 'finish' });
         const record = session.plan.kind === 'challenge' ? R.recordRun(s, session.plan.courseId, session.answers, L.day(), session.pace) : null;
@@ -467,9 +476,9 @@
         const course = R.course(session.plan.courseId);
         const passed = !!(complete && course?.pass && session.correct >= course.pass);
         answerPage = 0;
-        $('result-title').textContent = passed ? 'クリア！' : !complete ? 'きょうは OK！' : intro ? 'はなまる！' : perfect ? 'ぜんもん せいかい！' : session.correct * 2 >= session.plan.count ? 'はなまる！' : 'もう すこし！';
-        $('result-main').textContent = complete ? intro ? `${session.plan.dan}のだんで あそべたね！` : `${session.index}もん がんばったね！` : 'おさらいは また あした';
-        $('result-detail').textContent = complete ? intro ? 'つぎは こたえを おもいだしてみよう。' : selfCorrectLine(session) : 'じぶんで えらんで あそぶことも できるよ。';
+        $('result-title').textContent = passed ? 'クリア！' : !complete ? 'きょうは OK！' : isListenOnly ? 'きけたね！' : intro ? 'はなまる！' : perfect ? 'ぜんもん せいかい！' : session.correct * 2 >= session.plan.count ? 'はなまる！' : 'もう すこし！';
+        $('result-main').textContent = !complete ? 'おさらいは また あした' : isListenOnly ? `${session.plan.dan}のだんを ${session.index}もん きいたよ！` : intro ? `${session.plan.dan}のだんで あそべたね！` : `${session.index}もん がんばったね！`;
+        $('result-detail').textContent = !complete ? 'じぶんで えらんで あそぶことも できるよ。' : isListenOnly ? 'きくだけの かいだよ。つぎの「のぼり」で こたえよう。' : intro ? 'つぎは こたえを おもいだしてみよう。' : selfCorrectLine(session);
         const c = session.changes;
         $('result-changes').replaceChildren();
         for (const [count, label] of [[session.quick, 'もん すぐ いえた！'], [session.chanted, 'もん となえなおした'], [c.ready, 'もん きょうの かくにん OK'], [c.reviewed, 'もん 日を あけても できた！'], [c.mastered, 'もん しっかり おぼえた！']]) {
@@ -481,12 +490,13 @@
         }
         const open = R.cleared(s);
         $('result-dan-progress').textContent = course?.test ? passed ? `★ ${course.count}もん テスト、クリア！` : `${course.pass}もん せいかいで クリア。まぜて おさらいしよう！` : session.plan.courseId?.startsWith('dan-') && passed ? `${session.plan.dans[0]}のだん クリア！ ほかの だんと まぜられるよ。` : `${open.length} / 8だん クリア ・ まぜて ${s.rewards.trail.mixed.length} / 72しゅるい できた`;
-        $('result-next-dan').hidden = !s.tutorial;
+        const isPicked = session.plan.kind === 'challenge' && session.plan.picked;
+        $('result-next-dan').hidden = !s.tutorial || isPicked;
         $('result-next-dan').textContent = 'だんを えらぶ →';
         const dayMs = L.daily(s, L.day()).ms;
         $('result-time').textContent = `このかい ${Math.round(session.elapsed / 1000)}びょう ・ きょう ${Math.floor(dayMs / 60000)}ふん`;
         const enough = dayMs >= 600000;
-        $('continue').textContent = enough ? 'きょうは おしまい →' : session.plan.kind === 'challenge' && !session.plan.rest ? 'だんを えらぶ →' : session.plan.kind === 'mix' ? (R.plan(s).next ? 'つぎの だんへ →' : 'つぎの 10もん →') : 'つぎの れんしゅう →';
+        $('continue').textContent = enough ? 'きょうは おしまい →' : continueLabel(session.plan);
         $('finish').textContent = enough ? 'もうすこし あそぶ' : 'きょうは おしまい';
         $('continue').dataset.finish = String(enough);
         // A perfect round keeps its own heading; reaching ten minutes is told by the buttons and the message instead.
@@ -502,6 +512,13 @@
             sound.message(course?.test && passed ? 'final-clear' : passed ? 'clear' : perfect ? 'perfect' : enough ? 'daily-finish' :
                 intro ? 'intro-finish' : 'finish');
         }
+    }
+    /** 結果の「つづける」ボタンの文を返す。行き先は follow() と同じ判定。 */
+    function continueLabel(p) {
+        if (p.kind === 'challenge' && p.picked) return 'だんを えらぶ →';
+        if (p.kind === 'manual') return 'つぎの れんしゅう →';
+        if (p.kind === 'mix') return R.plan(s).next ? 'つぎの だんへ →' : 'つぎの 10もん →';
+        return R.plan(s).next ? 'つぎの だんへ →' : 'つぎの れんしゅう →';
     }
     // Hinted answers are neither 'by yourself' nor wrong, so count them apart from the misses.
     function selfCorrectLine(round) {
@@ -529,8 +546,8 @@
     $('answers-next').onclick = () => { answerPage++;renderAnswers(); };
     function follow() {
         const p = session?.plan;
-        // A score course the home card offered after the day's checks leads on to the next recommendation, not to the row list.
-        if (p?.kind === 'challenge' && !p.rest) { show('route'); return; }
+        // A score course picked from the challenge list goes back to choosing; a ばらばら or test the home card offered leads on to the next recommendation.
+        if (p?.kind === 'challenge' && p.picked) { show('route'); return; }
         if (p?.kind === 'mix') { const nextPlan = R.plan(s); start(nextPlan.next ? nextPlan : R.mixPlan(s, p.dans)); return; }
         if (p?.kind === 'manual')
             start(p);

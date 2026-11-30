@@ -46,6 +46,23 @@ async function verifyChant() {
         document.querySelector('[data-open="custom"]').click();document.querySelector('#problem-picker [aria-label="2かける6"]').click();
         Object.assign(KukuStore.state,JSON.parse(${JSON.stringify(before)}));KukuStore.save();document.getElementById('brand').click()`);
 }
+// After a ばらばら from the home card, the result leads on to the home recommendation (here the next row), not to the row list.
+// Opening the result's answers keeps the closing voice; leaving the result stops it.
+async function verifyRowContinue() {
+    const before = await evaluate(`JSON.stringify(KukuStore.state)`);
+    await evaluate(`(()=>{const s=KukuStore.state;s.tutorial=true;s.focusDan=2;s.introduced=[2];s.ordered=[2];s.descended=[2];s.problems={};s.rewards=KukuRewards.fresh();KukuStore.save();})();document.getElementById('brand').click();document.getElementById('auto-start').click()`);
+    await check(`document.getElementById('round-name').textContent==='2のだんに ちょうせん'`, 'home starts the row test');
+    for (let i = 0; i < 9; i++)
+        await evaluate(`__advance(50);(()=>{const n=document.getElementById('equation').textContent.match(/[0-9]+/g).map(Number);String(n[0]*n[1]).split('').forEach(d=>document.querySelector('[data-digit="'+d+'"]').click());__finishFeedback();})()`);
+    await check(`!document.getElementById('result').hidden && document.getElementById('continue').textContent==='つぎの だんへ →' && document.getElementById('result-next-dan').textContent==='だんを えらぶ →'`, 'cleared row offers the next row and keeps choosing as a second button');
+    await evaluate(`__pendingSpeech={u:{},left:99999};document.querySelector('[data-open="result-answers"]').click()`);
+    await check(`!document.getElementById('result-answers').hidden && __pendingSpeech!==null`, 'opening the answers keeps the result voice');
+    await evaluate(`document.querySelector('#result-answers [data-open="result"]').click()`);
+    await check(`__pendingSpeech!==null`, 'returning to the result keeps the result voice');
+    await click('continue');
+    await check(`document.getElementById('round-name').textContent==='3のだんを きこう'`, 'continue starts the next row');
+    await evaluate(`document.getElementById('pause').click();document.getElementById('quit').click();Object.assign(KukuStore.state,JSON.parse(${JSON.stringify(before)}));KukuStore.save();document.getElementById('brand').click()`);
+}
 let injected;
 const original =await evaluate(`localStorage.getItem('kuku:learning:v1')`);
 try {
@@ -122,6 +139,7 @@ try {
     }
     await evaluate(`document.querySelector('[data-open="custom"]').click();document.querySelector('#problem-picker [aria-label="2かける6"]').click();KukuSound.effect=__effectOriginal;Object.assign(KukuStore.state,JSON.parse(${JSON.stringify(beforePace)}));KukuStore.save();document.getElementById('brand').click()`);
     await verifyChant();
+    await verifyRowContinue();
     acceptRoundSetup = false;
     await evaluate(`document.querySelector('[data-open="manual"]').click();document.getElementById('manual-start').click()`);
     await check(`document.getElementById('round-setup').open && document.getElementById('round-pace-preview').textContent.includes('はじめて')`, 'new facts default to unlimited automatic pace');
@@ -145,10 +163,12 @@ try {
     // Each tutorial fact is heard first, then the same fact is typed.
     await evaluate(`(()=>{for(let i=0;i<9;i++){let left=4000;const keys=()=>!document.getElementById('input-controls').hidden&&!document.querySelector('[data-digit="1"]').disabled;while(left-->0&&!keys()&&document.getElementById('result').hidden)__advance(50);if(!document.getElementById('result').hidden)break;const n=document.getElementById('equation').textContent.match(/[0-9]+/g).map(Number);if(n[1]!==i+1)throw Error('tutorial asked an unheard fact');String(n[0]*n[1]).split('').forEach(d=>document.querySelector('[data-digit="'+d+'"]').click());__finishFeedback();}__advance(3000);})()`);
     await check(`__spoken[0]===__spoken[2] && __spoken[1]==='いってみよう。せーのっ！'`, 'lecture reads, cues, then repeats');
+    await check(`__spoken[3]==='いんいちが'`, 'tutorial reads the opening words before the child types');
     await check(`KukuStore.state.tutorial && !document.getElementById('result').hidden`, 'tutorial completes');
     await click('continue');
     await check(`document.getElementById('round-name').textContent.includes('2のだん')`, 'second dan introduction');
     await evaluate('__advance(60000)');
+    await check(`document.getElementById('result-title').textContent==='きけたね！' && document.getElementById('result-detail').textContent.includes('のぼり')`, 'listen-only round is not called はなまる');
     await click('continue');
     await check(`document.getElementById('round-name').textContent.includes('のぼり')`, 'ordered recall');
     // New facts get no time limit and a miss waits for a tap, so the ordered round is finished by answering it.
