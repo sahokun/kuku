@@ -2,6 +2,7 @@
  * 保存データを差し替えた状態で、指定した画面を画面サイズごとに撮り、最後に保存データを元に戻す。
  * 起動済みの Chrome の、index.html を開いた既存のタブを使う（タブは作らない）。
  * アプリは離脱のときに今の状態を保存し直すので、戻す前に保存を止めてから書き戻し、読み込み直す。
+ * --fake-clock のときは、時計と読み上げを差し替えて、--setup の中から __advance(ms)・__playUntil(条件) で時計を進められるようにする。
  * 使い方は tools/README.md の「画面を撮る」。
  */
 import fs from 'node:fs/promises';
@@ -14,12 +15,36 @@ const STORAGE_KEY = 'kuku:learning:v1';
 const DEFAULT_SIZES = '320x480,375x548,320x568,360x640,390x664,390x844,430x740,844x390';
 const SETTLE_MS = 150;
 const LOAD_TIMEOUT_MS = 10000;
+// Same fake clock and speech as verify-browser.mjs: __advance(ms) runs the app's timers in 50ms steps, and each spoken line ends
+// 1.4s later. document.hidden is overridden because a tab behind another window (or a minimized one) pauses the game.
+const FAKE_CLOCK_SOURCE = `
+  window.__clock=0;window.__timers=[];window.__pendingSpeech=null;
+  Object.defineProperty(document,'hidden',{get:()=>false});Object.defineProperty(document,'visibilityState',{get:()=>'visible'});
+  document.addEventListener('DOMContentLoaded',()=>{
+    KukuSound.prepare=async()=>true;
+    KukuSound.speak=(text,onDone)=>{window.__pendingSpeech={onDone,left:1400};return true;};
+    KukuSound.cancelSpeech=()=>{window.__pendingSpeech=null;};
+  });
+  const nativeNow=Date.now;Date.now=()=>nativeNow()+window.__clock;
+  Object.defineProperty(performance,'now',{value:()=>window.__clock});
+  window.setInterval=(fn,ms)=>{window.__timers.push({fn,ms,last:0});return window.__timers.length;};
+  window.clearInterval=id=>{if(window.__timers[id-1])window.__timers[id-1].fn=()=>{};};
+  window.__advance=ms=>{for(let i=0;i<ms;i+=50){
+    window.__clock+=50;
+    const pending=window.__pendingSpeech;
+    if(pending){pending.left-=50;if(pending.left<=0){window.__pendingSpeech=null;pending.onDone?.(true);}}
+    for(const t of window.__timers){if(window.__clock-t.last>=t.ms){t.last=window.__clock;t.fn();}}
+  }};
+  // Steps the clock and yields between steps, so async work such as preparing the voices can finish; returns whether done() came true.
+  window.__playUntil=async(done,limitMs=180000)=>{for(let ms=0;ms<limitMs&&!done();ms+=250){window.__advance(250);await new Promise(r=>setTimeout(r));}return !!done();};
+`;
 
 const { values: options, positionals } = parseArgs({
     allowPositionals: true,
     options: {
         setup: { type: 'string' },
         fresh: { type: 'boolean', default: false },
+        'fake-clock': { type: 'boolean', default: false },
         click: { type: 'string', multiple: true, default: [] },
         sizes: { type: 'string', default: DEFAULT_SIZES },
         name: { type: 'string', default: 'screen' }
@@ -87,11 +112,11 @@ await send('Runtime.enable');
 await send('Page.enable');
 await send('Emulation.setFocusEmulationEnabled', { enabled: true });
 const original = await call(key => localStorage.getItem(key), STORAGE_KEY);
+let injected = null;
 try {
-    if (options.fresh) {
-        await writeStorage(null);
-        await reloadApp();
-    }
+    if (options['fake-clock']) injected = await send('Page.addScriptToEvaluateOnNewDocument', { source: FAKE_CLOCK_SOURCE });
+    if (options.fresh) await writeStorage(null);
+    if (options.fresh || injected) await reloadApp();
     // The developer's own setup file runs as given; replMode lets it use top-level await without wrapping it in more code.
     if (setupCode) {
         const r = await send('Runtime.evaluate', { expression: setupCode, replMode: true, awaitPromise: true, userGesture: true });
@@ -100,6 +125,7 @@ try {
     for (const size of sizes) await captureAt(size);
     if (errors.length) throw Error(`page exceptions: ${JSON.stringify(errors)}`);
 } finally {
+    if (injected) await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: injected.identifier });
     await writeStorage(original);
     await send('Emulation.setFocusEmulationEnabled', { enabled: false });
     await send('Emulation.clearDeviceMetricsOverride');

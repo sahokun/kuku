@@ -66,6 +66,7 @@ node tools/verify-browser.mjs http://127.0.0.1:9222 http://127.0.0.1:8791/index.
 | `--click <selector>` | 画面サイズごとに、撮る前に順にクリックする要素。くり返して指定できる |
 | `--sizes <幅x高さ,...>` | 画面サイズ。省略時は `verify-mobile.mjs` と同じ8条件 |
 | `--name <名前>` | スクリーンショットのファイル名の先頭 |
+| `--fake-clock` | 時計と読み上げを差し替えてから読み込み直す。`--setup` の中で `await __playUntil(() => 条件)` を呼ぶと、条件が満たされるまで（最大3分ぶん）ゲームを進め、満たされたかを返す。`__advance(ミリ秒)` はその分だけ時計を進める（待ちを挟まないので、声の準備などの非同期の処理は進まない）。読み上げは1つ1.4秒で終わる扱い。タブがほかのウィンドウの裏にあっても止まらない |
 
 ```sh
 cat > /tmp/route-steps.js <<'JS'
@@ -73,6 +74,19 @@ const s = KukuStore.state;
 s.tutorial = true; s.introduced = [2, 3, 4, 5, 6]; s.ordered = [2, 3, 4, 5]; s.descended = [2, 3, 4]; s.rewards.trail.cleared = [2, 3, 7];
 JS
 node tools/capture-screens.mjs http://127.0.0.1:9222 <タブの URL> --setup /tmp/route-steps.js --click '[data-open="route"]' --click '[data-route-page="rows"]' --name route-steps
+```
+
+ゲームを進めた後の画面は、`--fake-clock` で撮ります。実際の時計で待つと「きく」1回で約1分かかり、タブが裏にあると `document.hidden` でゲームが止まるためです。次の例は、3のだんの「きく」を最後まで聞いた結果の画面を撮ります。
+
+```sh
+cat > /tmp/listen-result.js <<'JS'
+const s = KukuStore.state;
+s.tutorial = true; s.focusDan = 3; s.introduced = [2]; s.ordered = [2]; s.descended = [2]; s.rewards.trail.cleared = [2];
+document.getElementById('brand').click();
+document.getElementById('auto-start').click();
+if (!await __playUntil(() => !document.getElementById('result').hidden)) throw Error('the listen round did not finish');
+JS
+node tools/capture-screens.mjs http://127.0.0.1:9222 <タブの URL> --fake-clock --setup /tmp/listen-result.js --sizes 375x667,320x480 --name listen-result
 ```
 
 サイズごとに、スクロールせずに収まれば `FITS`、収まらなければ `SCROLLS` と、スクリーンショットのパスを出します。最後に保存データを戻せたことを確かめて `RESTORED` を出します。途中で失敗しても戻します。`--click` のセレクタと保存データは、コードの文字列に埋め込まず、値として関数に渡します（`cdp.mjs` の `call`）。アプリは離脱するときに今の状態を保存し直すので、戻す前に保存を止めてから書き戻し、読み込み直します。
