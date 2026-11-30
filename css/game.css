@@ -176,3 +176,5 @@ body[data-motion=off] *,body[data-motion=off] *::before,body[data-motion=off] *:
 
 .parade-crown {display:none}
 body[data-tier="3"] #mascot-game .parade-crown,body[data-scene=result] #mascot-result .parade-crown {display:block}
+/* The crown sits on the head, so the comb under it would poke out between its points. */
+body[data-tier="3"] #mascot-game .comb,body[data-scene=result] #mascot-result .comb {display:none}
