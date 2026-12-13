@@ -49,5 +49,14 @@ window.KukuStore = (() => {
         measured?.();
         return available;
     }
-    return { get state() { return state; }, get available() { return available; }, save, queueSave };
+    function reset() {
+        cancelPending();
+        try {
+            localStorage.removeItem(NORMAL_KEY);
+            localStorage.removeItem('kuku:diagnostics:learning:v1');
+        }
+        catch (_) {
+        }
+    }
+    return { get state() { return state; }, get available() { return available; }, save, queueSave, reset };
 })();
