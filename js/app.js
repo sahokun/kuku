@@ -797,6 +797,14 @@
         });
     $('setting-pace').onchange = () => { s.settings.pace = $('setting-pace').value; save(); };
     $('tutorial-replay').onclick = () => start({ kind: 'intro', dan: 1, count: 9 });
+    $('data-reset').onclick = () => {
+        if (!confirm('きろくを ぜんぶ けして、さいしょから やりなおすよ。いい？'))
+            return;
+        if (!confirm('ほんとうに けす？ もどせないよ。'))
+            return;
+        store.reset();
+        location.reload();
+    };
     document.addEventListener('keydown', e => {
         if (screen !== 'game')
             return;

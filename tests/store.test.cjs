@@ -38,3 +38,13 @@ test('diagnostic sessions copy normal progress but never overwrite normal learni
 test('diagnostic instrumentation does not access browser APIs during ordinary play',()=>{
  vm.runInNewContext(fs.readFileSync(require.resolve('../js/diagnostics.js'),'utf8'),{location:{hash:''}});
 });
+test('reset removes the saved record and cancels a pending save',()=>{
+ const values=new Map([['kuku:learning:v1','{"focusDan":6}'],['kuku:diagnostics:learning:v1','{"focusDan":9}']]);
+ const window={matchMedia:()=>({matches:false})};
+ vm.runInNewContext(fs.readFileSync(require.resolve('../js/store.js'),'utf8'),{window,KukuLearning:L,KukuRewards:R,
+  localStorage:{getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key)},setTimeout,clearTimeout});
+ const store=window.KukuStore;
+ store.state.focusDan=7;store.queueSave();store.reset();
+ assert.equal(values.has('kuku:learning:v1'),false);
+ assert.equal(values.has('kuku:diagnostics:learning:v1'),false);
+});
