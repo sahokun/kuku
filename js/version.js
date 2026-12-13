@@ -6,6 +6,9 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     'use strict';
     const notes = [
+        { version: '2026.12.13.2', date: '2026-12-13', items: [
+            '「きろくを さいしょから やりなおす」の かくにんを、ゲームの がめんの 中で する ように した。'
+        ] },
         { version: '2026.12.13', date: '2026-12-13', items: [
             'せっていに「きろくを さいしょから やりなおす」を つけた。おすと きろくを ぜんぶ けして、はじめの じょうたいに もどるよ。'
         ] },

@@ -797,11 +797,21 @@
         });
     $('setting-pace').onchange = () => { s.settings.pace = $('setting-pace').value; save(); };
     $('tutorial-replay').onclick = () => start({ kind: 'intro', dan: 1, count: 9 });
+    let resetArmed = false;
     $('data-reset').onclick = () => {
-        if (!confirm('きろくを ぜんぶ けして、さいしょから やりなおすよ。いい？'))
+        resetArmed = false;
+        $('reset-message').textContent = 'きろくを ぜんぶ けして、さいしょから やりなおすよ。いい？';
+        $('reset-confirm').textContent = 'けす';
+        $('reset-dialog').showModal();
+    };
+    $('reset-cancel').onclick = () => $('reset-dialog').close();
+    $('reset-confirm').onclick = () => {
+        if (!resetArmed) {
+            resetArmed = true;
+            $('reset-message').textContent = 'ほんとうに けす？ もどせないよ。';
+            $('reset-confirm').textContent = 'ほんとうに けす';
             return;
-        if (!confirm('ほんとうに けす？ もどせないよ。'))
-            return;
+        }
         store.reset();
         location.reload();
     };
