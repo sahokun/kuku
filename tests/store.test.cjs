@@ -48,3 +48,12 @@ test('reset removes the saved record and cancels a pending save',()=>{
  assert.equal(values.has('kuku:learning:v1'),false);
  assert.equal(values.has('kuku:diagnostics:learning:v1'),false);
 });
+test('saving after reset does not revive the deleted record',()=>{
+ const values=new Map([['kuku:learning:v1','{"focusDan":6}']]);
+ const window={matchMedia:()=>({matches:false})};
+ vm.runInNewContext(fs.readFileSync(require.resolve('../js/store.js'),'utf8'),{window,KukuLearning:L,KukuRewards:R,
+  localStorage:{getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key)},setTimeout,clearTimeout});
+ const store=window.KukuStore;
+ store.reset();store.save();store.queueSave();
+ assert.equal(values.has('kuku:learning:v1'),false);
+});
