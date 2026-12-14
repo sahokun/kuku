@@ -451,3 +451,14 @@ test('ばらばらの記録は、保存データから読み直すとき 段の�
  delete raw.days['2026-10-01'].rowMisses;
  assert.deepEqual(R.restore(raw).days['2026-10-01'].rowMisses,[]);
 });
+test('まぜてで まちがえた問題は、同じラウンドの おわりの方で もういちど出す（3問以上あけ、10問のまま、2問まで）', () => {
+ const queue = Array.from({ length: 10 }, (_, i) => ({ a: 2 + (i % 2), b: 1 + Math.floor(i / 2) }));
+ const mix = { kind: 'mix', count: 10, queue };
+ assert.equal(R.retrySlot(mix, 0, queue[0], []), 9);
+ assert.equal(R.retrySlot(mix, 2, queue[2], [9]), 8);
+ assert.equal(R.retrySlot(mix, 3, queue[3], [9, 8]), -1, 'at most two retries in a round');
+ assert.equal(R.retrySlot(mix, 5, queue[5], []), 9);
+ assert.equal(R.retrySlot(mix, 6, queue[6], []), -1, 'fewer than three questions left in between');
+ assert.equal(R.retrySlot(mix, 1, queue[9], []), -1, 'already coming later');
+ assert.equal(R.retrySlot({ kind: 'challenge', count: 9, queue: queue.slice(0, 9) }, 0, queue[0], []), -1, 'a row test and score courses keep their fixed questions');
+});

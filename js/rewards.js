@@ -178,6 +178,24 @@
     function isHintedLast(r) {
         return r?.history.findLast(x => x.kind !== 'intro')?.kind === 'hint';
     }
+    const MAX_RETRIES = 2, RETRY_GAP = 3;
+    /**
+     * まぜての ラウンドで まちがえた（ヒントを つかった）問題を、同じラウンドの おわりの方で もういちど出す場所を返す。
+     * まだ出していない いちばん後ろの問題と入れかえ、10問のまま、あいだに ほかの問題を3問以上はさむ。
+     * @param {{kind: string, count: number, queue?: {a:number,b:number}[]}} plan ラウンドの計画
+     * @param {number} index いま答えた問題の位置（0から）
+     * @param {{a:number,b:number}} q いま答えた問題
+     * @param {number[]} slots このラウンドで もう入れかえた位置
+     * @returns {number} 入れかえる位置。出しなおさないときは -1
+     */
+    function retrySlot(plan, index, q, slots = []) {
+        if (plan?.kind !== 'mix' || !Array.isArray(plan.queue) || slots.length >= MAX_RETRIES) return -1;
+        const id = L.key(q.a, q.b);
+        if (plan.queue.slice(index + 1).some(x => L.key(x.a, x.b) === id)) return -1;
+        let slot = plan.count - 1;
+        while (slots.includes(slot)) slot--;
+        return slot - index - 1 >= RETRY_GAP ? slot : -1;
+    }
     function mixPlan(s, dans = selected(s), now = Date.now(), random = Math.random) {
         dans = [...new Set(dans)].filter(a => cleared(s).includes(a)).sort();
         if (dans.length < 2) return null;
@@ -348,5 +366,5 @@
             return { date, number: i + 1, played: !!d?.answers, seal: !!d?.seal, ...(d || emptyDay()) };
         });
     }
-    return { fresh, restore, courses, course, available, questions, syncCalendar, ensureDay, missions, event, points, recordRun, route, calendar, cleared, selected, finalReady, rowPlan, mixPlan, finishMix, testPlan, hasProgressToday, widerMixPlan, restPlan, noteRound, rowRest, detourPlan, plan, nextDan, estimate };
+    return { fresh, restore, retrySlot, courses, course, available, questions, syncCalendar, ensureDay, missions, event, points, recordRun, route, calendar, cleared, selected, finalReady, rowPlan, mixPlan, finishMix, testPlan, hasProgressToday, widerMixPlan, restPlan, noteRound, rowRest, detourPlan, plan, nextDan, estimate };
 });

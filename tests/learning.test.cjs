@@ -250,3 +250,13 @@ test('くだりの回答時間は、のぼりと同じく その段だけの記�
  const s = L.fresh();s.introduced = [2, 3];
  assert.equal(L.roundPace(s, { kind: 'descending', dan: 3 }), L.roundPace(s, { kind: 'ordered', dan: 3 }));
 });
+test('おまかせは、のぼり・くだりの はやさだけでは じかんを きめない（ばらばらで まだ こたえて いない 九九は じかん なし）', () => {
+ const s = L.fresh(), now = Date.now();
+ for (let b = 1; b <= 9; b++) {
+  const r = L.record(s, { a: 5, b });r.attempts = 2;r.history = [{ at: now, ok: true, ms: 4000, kind: 'ordered' }, { at: now, ok: true, ms: 4000, kind: 'descending' }];
+ }
+ const p = { kind: 'challenge', courseId: 'dan-5', dans: [5], queue: Array.from({ length: 9 }, (_, i) => ({ a: 5, b: i + 1 })) };
+ assert.equal(L.roundPace(s, p), 'first');
+ for (let b = 1; b <= 9; b++) s.problems[L.key(5, b)].history.push({ at: now, ok: true, ms: 2000, kind: 'random' });
+ assert.equal(L.roundPace(s, p), 'easy', 'out-of-order answers set the pace once they exist');
+});
