@@ -212,7 +212,7 @@
         $('equation').textContent = `${q.a} × ${q.b} =`;
         $('reading').textContent = intro ? session.q.q_read + session.q.a_read : session.q.q_read;
         $('answer').textContent = intro ? String(q.a * q.b) : '?';
-        $('feedback').textContent = intro ? '' : GUIDE;
+        $('feedback').textContent = intro ? '' : session.retrySlots?.includes(session.index) ? RETRY_GUIDE : GUIDE;
         $('score-gain').textContent = '';
         session.hinted = false;
         delete $('game').dataset.wait;
@@ -243,6 +243,7 @@
     // Say what to do about a slow answer rather than only asking for more speed.
     const CHANT_STATUS = 'できた！ となえて おぼえよう';
     const SLOW_STATUS = 'できた！ となえると すぐ いえるよ';
+    const RETRY_GUIDE = 'さっきの もんだい、もういちど！';
     // "a × b" read as "a pieces, b times": b groups of a dots (rows of five), laid out to fit the stage.
     function showDots(q, total) {
         const board = $('dot-board');
@@ -326,6 +327,7 @@
         session.review = R.ensureDay(s).reviewKeys.includes(L.key(session.q.a, session.q.b));
         const chant = L.shouldChant(s.problems[L.key(session.q.a, session.q.b)], ok, session.questionMs, session.plan.kind);
         if (chant) session.chanted++;
+        const starsBefore = L.mapStars(s.problems[L.key(session.q.a, session.q.b)]);
         const change = L.submit(s, session.q, right, Date.now(), session.questionMs, session.copy ? 'intro' : helped ? 'hint' : L.ORDERED_PLANS.includes(session.plan.kind) ? session.plan.kind : 'random');
         const quick = ok && !session.copy && session.questionMs <= L.FLUENT_MS;
         if (quick) session.quick++;
@@ -343,6 +345,7 @@
         const response = { a: session.q.a, b: session.q.b, ok, ms: session.questionMs, given: session.input || null, reason: reveal ? reason : ok ? 'correct' : helped ? 'hint' : 'wrong' };
         session.answers.push(response);
         session.responses.push(response);
+        if (!ok) queueRetry();
         journey.event({ type: 'answer', ok: ok && !session.copy, roundCorrect: session.copy ? 0 : session.correct });
         if (session.plan.kind !== 'intro') {
             session.score += award.total;session.speedPoints += award.speed;session.chainPoints += award.chain;
@@ -359,7 +362,11 @@
         $('reading').textContent = session.q.q_read + session.q.a_read;
         $('round-progress').value = session.index + 1;
         // A status worth reading stays on screen through the answer's recitation.
-        session.status = helped ? 'ヒントで できた！' : !ok ? '' : change === 'ready' ? 'きょうは OK！' : change === 'mastered' ? 'しっかり おぼえた！' : chant ? CHANT_STATUS : change === 'slow' ? SLOW_STATUS : quick ? 'すぐ いえた！' : '';
+        // Name the star when one is earned: a flying star follows every right answer, so it alone cannot tell.
+        const starsAfter = L.mapStars(s.problems[L.key(session.q.a, session.q.b)]), starUp = starsAfter > starsBefore;
+        session.status = helped ? 'ヒントで できた！' : !ok ? '' : change === 'ready' ? (starUp ? 'きょうは OK！ ★1に なった' : 'きょうは OK！') : change === 'mastered' ? 'しっかり おぼえた！ ★3' :
+            change === 'reviewed' && starUp ? `★${starsAfter}に なった！` : change === 'reviewed' && s.problems[L.key(session.q.a, session.q.b)].stage === 3 ? 'あと 1かいで ★3！' :
+            chant ? CHANT_STATUS : change === 'slow' ? SLOW_STATUS : quick ? 'すぐ いえた！' : '';
         $('feedback').textContent = session.status || (ok || right ? 'できた！' : 'まずは きいてね');
         setKeys(false);
         sound.cancelSpeech();
@@ -384,6 +391,15 @@
             startRecitation(false);
         }
         save(true);
+    }
+    // A fact missed or hinted in まぜて comes back once near the end of the same round (R.retrySlot).
+    function queueRetry() {
+        if (session.copy) return;
+        const slots = session.retrySlots ||= [], slot = R.retrySlot(session.plan, session.index, session.q, slots);
+        if (slot < 0) return;
+        session.plan.queue = session.plan.queue.slice();
+        session.plan.queue[slot] = { a: session.q.a, b: session.q.b };
+        slots.push(slot);
     }
     function startRecitation(intro, repeatOnly = false, chant = false) {
         const active = session, question = session.q;

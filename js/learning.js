@@ -108,8 +108,11 @@
         for (const q of pool) {
             const r = s.problems[key(q.a,q.b)], answered = graded(r), recent = answered.slice(-2);
             if (!recent.length || recent.length === 2 && recent.every(x => !x.ok)) return 'first';
+            // のぼり・くだり let the child build the answer from the one before, so their speed says nothing about
+            // recalling it out of order. Until a fact is answered right out of order, the child may still count it.
+            if (!answered.some(x => x.ok && !ORDERED_PLANS.includes(x.kind))) return 'first';
             if (!r?.everReady || !r.stage || r.repair || !recent[recent.length-1].ok) pace = 'easy';
-            for (const x of answered.filter(x => x.ok && Number.isFinite(x.ms)).slice(-3)) times.push(x.ms);
+            for (const x of answered.filter(x => x.ok && !ORDERED_PLANS.includes(x.kind) && Number.isFinite(x.ms)).slice(-3)) times.push(x.ms);
         }
         if (!pool.length) return 'first';
         // Leave room for how long this child actually takes: a child who counts up needs no limit, not a shorter one.
