@@ -4,15 +4,28 @@ window.KukuJourney = (() => {
     const CLEARED_ROW_ACTIONS = Object.freeze({ challenge: 'もういちど 9もん', descending: 'くだりで あそぶ →' });
     function create({ state: s, start, show, save }) {
         let month = new Date(new Date().getFullYear(), new Date().getMonth(), 1), toastTimer, coursePage = 'rows';
+        // Notices wait their turn: a new one used to replace the one on screen at once (a めあて by the best-score
+        // notice of the same answer), so a めあて could be counted without its notice ever being readable.
+        const toasts = [];
         function toast(text) {
-            clearTimeout(toastTimer);$('reward-toast').textContent = text;$('reward-toast').hidden = false;
+            if (toasts.length >= 4) return;
+            toasts.push(text);
+            if (toasts.length === 1) showToast();
+        }
+        function showToast() {
+            $('reward-toast').textContent = toasts[0];$('reward-toast').hidden = false;
             // Empty the hidden toast too: text left behind reads as a fresh notice to anything that scans the page.
-            toastTimer = setTimeout(() => { $('reward-toast').hidden = true;$('reward-toast').textContent = ''; }, 2400);
+            toastTimer = setTimeout(() => {
+                $('reward-toast').hidden = true;$('reward-toast').textContent = '';
+                toasts.shift();
+                if (toasts.length) toastTimer = setTimeout(showToast, 200);
+            }, 2400);
         }
         function event(ev, date = L.day()) {
             const result = R.event(s, date, ev);
+            // Name every めあて done by this event, not only the first.
+            for (const m of result.earned) toast(`✓ めあて「${m.text}」が できたよ！`);
             if (result.sealed) toast('✿ きょうの めあて、ぜんぶ できた！');
-            else if (result.earned.length) toast(`✓ めあて「${result.earned[0].text}」が できたよ！`);
             return result;
         }
         function startCourse(id) {
