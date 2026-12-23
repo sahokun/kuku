@@ -364,9 +364,12 @@
         // A status worth reading stays on screen through the answer's recitation.
         // Name the star when one is earned: a flying star follows every right answer, so it alone cannot tell.
         const starsAfter = L.mapStars(s.problems[L.key(session.q.a, session.q.b)]), starUp = starsAfter > starsBefore;
+        if (starUp) response.star = starsAfter;
+        // のぼり also starts the checks, but nine such lines in a row would say nothing, so only answers out of order get it.
+        const isOneMoreForStar = change === 'first' && !starsAfter && !L.ORDERED_PLANS.includes(session.plan.kind);
         session.status = helped ? 'ヒントで できた！' : !ok ? '' : change === 'ready' ? (starUp ? 'きょうは OK！ ★1に なった' : 'きょうは OK！') : change === 'mastered' ? 'しっかり おぼえた！ ★3' :
             change === 'reviewed' && starUp ? `★${starsAfter}に なった！` : change === 'reviewed' && s.problems[L.key(session.q.a, session.q.b)].stage === 3 ? 'あと 1かいで ★3！' :
-            chant ? CHANT_STATUS : change === 'slow' ? SLOW_STATUS : quick ? 'すぐ いえた！' : '';
+            isOneMoreForStar ? 'あと 1かいで ★1！' : chant ? CHANT_STATUS : change === 'slow' ? SLOW_STATUS : quick ? 'すぐ いえた！' : '';
         $('feedback').textContent = session.status || (ok || right ? 'できた！' : 'まずは きいてね');
         setKeys(false);
         sound.cancelSpeech();

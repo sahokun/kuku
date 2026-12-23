@@ -462,3 +462,38 @@ test('まぜてで まちがえた問題は、同じラウンドの おわりの
  assert.equal(R.retrySlot(mix, 1, queue[9], []), -1, 'already coming later');
  assert.equal(R.retrySlot({ kind: 'challenge', count: 9, queue: queue.slice(0, 9) }, 0, queue[0], []), -1, 'a row test and score courses keep their fixed questions');
 });
+test('まちがえた問題を同じ回に出し直した まぜても、1回として記録する',()=>{
+ const s=state();Object.assign(s,{tutorial:true,introduced:[2,3],ordered:[2,3],descended:[2,3]});s.rewards.trail.cleared=[2,3];
+ const date='2026-12-24',p=R.mixPlan(s,[2,3],at(date),()=>.5),missed=p.queue[2];
+ const slot=R.retrySlot(p,2,missed,[]);p.queue[slot]={...missed};
+ const run=p.queue.map((q,i)=>({...q,ok:i!==2,ms:2000}));
+ assert.equal(R.finishMix(s,p,run,date),true);
+ assert.equal(s.rewards.trail.rounds,1);assert.equal(s.rewards.days[date].mixRounds,1);
+ assert.equal(s.rewards.trail.mixed.length,9);assert.ok(s.rewards.trail.mixed.includes(L.key(missed.a,missed.b)),'the retry was right');
+ assert.equal(R.plan(s,at(date)).next,true,'the home card moves on to a new row');
+});
+test('出し直しでない同じ問題が まざった まぜては記録しない',()=>{
+ const s=state();s.rewards.trail.cleared=[2,3];
+ const p=R.mixPlan(s,[2,3],at('2026-12-24'),()=>.5);p.queue[9]={...p.queue[2]};
+ assert.equal(R.finishMix(s,p,p.queue.map(q=>({...q,ok:true,ms:2000}))),false);
+});
+test('ばらばらの とちゅうで 9問とも ★1になっても、その日の 新しいクリアに数える',()=>{
+ const s=state();Object.assign(s,{tutorial:true,introduced:[2,3,4],ordered:[2,3,4],descended:[2,3,4]});s.rewards.trail.cleared=[2,3];L.chooseDan(s,4);
+ const date='2026-12-24';
+ for(let b=1;b<=9;b++)L.submit(s,{a:4,b},true,at('2026-12-23')+b*5000,5000,'ordered');
+ const run=answers('dan-4');run.forEach((q,i)=>L.submit(s,q,true,at(date)+i*5000,2000));
+ assert.equal(R.route(s,4).ready,9);
+ R.recordRun(s,'dan-4',run,date);assert.equal(s.rewards.days[date].danClears,1);
+ const p=R.mixPlan(s,undefined,at(date));R.finishMix(s,p,p.queue.map(q=>({...q,ok:true,ms:2000})),date);
+ assert.equal(R.plan(s,at(date)).kind,'mix','no second new row on the day a row was cleared');
+});
+test('9問とも ★1に なって クリアした段も、その日の 新しいクリアに数える',()=>{
+ const s=state();Object.assign(s,{tutorial:true,introduced:[2],ordered:[2],descended:[2]});
+ const date='2026-12-24',run=answers('dan-2');
+ for(const q of run)Object.assign(L.record(s,q),{attempts:2,correct:2,stage:1,hits:2,everReady:true,lastReview:date,today:date});
+ run[0].ok=false;R.recordRun(s,'dan-2',run,date);
+ assert.deepEqual(R.cleared(s),[2]);assert.equal(s.rewards.days[date].danClears,1);
+ const old=state();
+ for(const q of run)Object.assign(L.record(old,q),{attempts:2,correct:2,stage:2,hits:2,everReady:true,lastReview:'2026-12-20',today:'2026-12-20'});
+ R.recordRun(old,'dan-2',answers('dan-2'),date);assert.equal(old.rewards.days[date]?.danClears||0,0,'a row cleared on an earlier day is not new');
+});
