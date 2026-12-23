@@ -12,7 +12,7 @@
             number: start + i + 1, equation: `${q.a} × ${q.b} = ${q.a * q.b}`,
             state: q.ok === true ? 'correct' : q.kind === 'listen' ? 'listen' : q.reason === 'hint' ? 'hint' : 'wrong',
             mark: q.ok === true ? '○' : q.kind === 'listen' ? '♪' : q.reason === 'hint' ? '△' : '×',
-            note: q.ok === true ? 'せいかい！' : q.kind === 'listen' ? 'きいて おぼえたよ' : q.reason === 'hint' ? 'ヒントで できた' : q.reason === 'timeout' ? 'じかんぎれ' : q.reason === 'shown' ? 'こたえを みたよ' : `きみの こたえ：${q.given ?? '—'}`
+            note: q.ok === true ? q.star ? `せいかい！ ★${q.star}に なった` : 'せいかい！' : q.kind === 'listen' ? 'きいて おぼえたよ' : q.reason === 'hint' ? 'ヒントで できた' : q.reason === 'timeout' ? 'じかんぎれ' : q.reason === 'shown' ? 'こたえを みたよ' : `きみの こたえ：${q.given ?? '—'}`
         })) };
     }
     return { page };

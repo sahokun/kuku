@@ -121,6 +121,15 @@
         for (let i = list.length - 1; i > 0; i--) { const j = Math.min(i, Math.floor(random() * (i + 1))); [list[i], list[j]] = [list[j], list[i]]; }
         return list;
     }
+    /**
+     * 段の9問すべてが、きょうより前に ★1になっていたかを返す。
+     * @param {number} dan 段
+     * @param {string} date きょうの日付（YYYY-MM-DD）
+     * @returns {boolean} きょう ★1になった問題が1つでもあれば false
+     */
+    function wasRowReadyBefore(s, dan, date) {
+        return Array.from({ length: 9 }, (_, i) => s.problems[L.key(dan, i + 1)]).every(r => r?.everReady && !(r.stage === 1 && r.lastReview === date));
+    }
     function recordRun(s, id, answers, date = L.day(), pace = null) {
         const c = course(id);
         if (!c || answers.length !== c.count) return null;
@@ -131,8 +140,10 @@
             combo = a.ok ? combo + 1 : 0; correct += a.ok ? 1 : 0;
             answerMs += Math.round(a.ms); score += points(a.ok, a.ms, combo, c.count).total;
         }
-        if (id.startsWith('dan-') && correct === 9 && !s.rewards.trail.cleared.includes(c.dans[0])) {
-            const dan = c.dans[0], wasCleared = cleared(s).includes(dan);
+        const dan = id.startsWith('dan-') ? c.dans[0] : 0;
+        if (dan && !s.rewards.trail.cleared.includes(dan) && (correct === 9 || cleared(s).includes(dan))) {
+            // This run may itself have earned the last ★1 of the row, so only a clear from an earlier day is an old one.
+            const wasCleared = s.rewards.bests[id]?.correct === 9 || wasRowReadyBefore(s, dan, date);
             s.rewards.trail.cleared.push(dan);
             if (!wasCleared) {
                 (s.rewards.days[date] ||= emptyDay()).danClears++;
@@ -218,11 +229,12 @@
     }
     function finishMix(s, plan, answers, date = L.day()) {
         if (plan.kind !== 'mix' || plan.count !== 10 || answers.length !== 10 || plan.dans.length < 2 || !plan.dans.every(a => cleared(s).includes(a))) return false;
-        const seen = new Set();
+        // A fact may come twice only as a retry (R.retrySlot): its first answer was a miss or used the hint.
+        const right = new Set();
         for (let i = 0; i < answers.length; i++) {
             const a = answers[i], q = plan.queue[i], id = L.key(a.a,a.b);
-            if (!q || a.a !== q.a || a.b !== q.b || !plan.dans.includes(a.a) || seen.has(id) || typeof a.ok !== 'boolean') return false;
-            seen.add(id);
+            if (!q || a.a !== q.a || a.b !== q.b || !plan.dans.includes(a.a) || right.has(id) || typeof a.ok !== 'boolean') return false;
+            if (a.ok) right.add(id);
         }
         s.rewards.trail.rounds++;
         ensureDay(s, date).mixRounds++;

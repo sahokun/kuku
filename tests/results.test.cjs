@@ -20,3 +20,7 @@ test('hinted answers are marked separately from correct and wrong ones',()=>{
  const row=R.page([{a:3,b:7,ok:false,reason:'hint',given:'21'}]).rows[0];
  assert.deepEqual([row.state,row.mark,row.note],['hint','△','ヒントで できた']);
 });
+test('★が ふえた問題は、もんだいと こたえで いくつに なったかが分かる',()=>{
+ const rows=R.page([{a:4,b:2,ok:true,star:1},{a:4,b:9,ok:true,star:2},{a:4,b:3,ok:true}]).rows;
+ assert.deepEqual(rows.map(r=>r.note),['せいかい！ ★1に なった','せいかい！ ★2に なった','せいかい！']);
+});

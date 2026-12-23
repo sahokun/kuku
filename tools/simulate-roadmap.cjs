@@ -71,7 +71,14 @@ function simulate(name) {
                 if (p.courseId.startsWith('dan-') && answers.every(a => a.ok) && !milestones.cleared[p.dans[0]]) milestones.cleared[p.dans[0]] = day;
             }
             else if (p.kind === 'mix') {
-                const answers = p.queue.map(q => answer(q, 'random'));
+                // The same retry as app.js queueRetry(): a missed fact replaces a later question in the round.
+                const answers = [], slots = [];
+                p.queue = p.queue.slice();
+                for (let i = 0; i < p.count; i++) {
+                    answers.push(answer(p.queue[i], 'random'));
+                    const slot = answers[i].ok ? -1 : R.retrySlot(p, i, p.queue[i], slots);
+                    if (slot >= 0) { p.queue[slot] = { a: p.queue[i].a, b: p.queue[i].b }; slots.push(slot); }
+                }
                 R.finishMix(s, p, answers, L.day(now));
             }
             else { rounds.push('unknown:' + p.kind); break; }

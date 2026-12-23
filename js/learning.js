@@ -165,9 +165,10 @@
         if (r.stage === 3) return `${from}3びょう いないで できたら ★3！`;
         // A star the child once earned stays on the map, so say why the checks start over instead of leaving it unexplained.
         const missed = r.everReady ? 'まちがえたので たしかめなおし（★は のこるよ）。' : last && !last.ok ? 'まちがえたので やりなおし。' : '';
-        const hits = r.today === today ? r.hits : 0;
-        if (hits === 1) return missed + 'きょう あと 1かい！（あいだに ほかの 5もん）';
-        return missed + 'きょう 2かい できたら OK（あいだに ほかの 5もん）。';
+        // A re-check keeps the stars already earned, so only a fact without any promises ★1.
+        const goal = r.everReady || r.stars ? 'OK！' : '★1！';
+        if (r.hits === 1) return missed + (r.today === today ? `あと 1かい できたら ${goal}（あいだに ほかの 5もん）` : `きょう できたら ${goal}`);
+        return missed + `あと 2かい できたら ${goal}（あいだに ほかの 5もん）`;
     }
     function submit(s, q, ok, now, elapsed, kind = 'random') {
         const previousStars = mapStars(s.problems[key(q.a,q.b)]);
@@ -181,7 +182,9 @@
         const due = isDue(r, now);
         if (r.today !== today) {
             r.today = today;
-            r.hits = 0;
+            // Before ★1, a first right answer waits for the second on a later day: recall after a night is
+            // stronger evidence than two on one day, and a child who plays little meets a fact only once a day.
+            if (r.stage > 0) r.hits = 0;
         }
         s.serial++;
         r.attempts++;
@@ -290,7 +293,7 @@
             group = spaced;
         const fillingGap = !group.some(q => eligible(s, q.r, now));
         group = group.map(q => ({ ...q, priority: (fillingGap ? ((q.r?.lastAt || 0) - now) / 1000 : 0) + (isDue(q.r, now) ? 20 : 0) + (q.r?.repair ? 6 : 0) +
-                (q.r?.today === day(now) && q.r.hits === 1 ? 4 : 0) + (q.r ? 0 : 2) + random() }));
+                (q.r?.stage === 0 && q.r.hits === 1 ? 4 : 0) + (q.r ? 0 : 2) + random() }));
         group.sort((a, b) => b.priority - a.priority);
         return { a: group[0].a, b: group[0].b };
     }

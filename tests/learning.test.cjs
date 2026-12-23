@@ -7,7 +7,34 @@ function twice(s, t = at()) { L.submit(s, q, true, t, 1000); s.serial += 5; retu
 test('a single answer or immediate repeat cannot mark a problem ready', () => { const s = L.fresh(); assert.equal(L.submit(s, q, true, at(), 1000), 'first'); assert.equal(L.submit(s, q, true, at() + 1000, 1000), 'practice'); assert.equal(L.record(s, q).stage, 0); });
 test('both five intervening attempts and thirty seconds are required', () => { const s = L.fresh(); L.submit(s, q, true, at(), 1000); s.serial += 5; assert.equal(L.submit(s, q, true, at() + 29000, 1000), 'practice'); s.serial += 5; assert.equal(L.submit(s, q, true, at() + 60000, 1000), 'ready'); assert.equal(L.record(s, q).due, '2026-09-29'); });
 test('elapsed time alone cannot replace intervening questions', () => { const s = L.fresh(); L.submit(s, q, true, at(), 1000); assert.equal(L.submit(s, q, true, at() + 60000, 1000), 'practice'); });
-test('one correct yesterday does not combine with one today', () => { const s = L.fresh(); L.submit(s, q, true, at(), 1000); s.serial += 5; assert.equal(L.submit(s, q, true, at('2026-09-29'), 1000), 'first'); });
+test('きのう1回だけ できた問題は、つぎの日に できたら ★1になる', () => {
+    const s = L.fresh();
+    assert.equal(L.submit(s, q, true, at(), 1000), 'first');
+    assert.equal(L.submit(s, q, true, at('2026-09-29'), 9000), 'ready', 'recall after a night needs no five questions in between');
+    assert.equal(L.mapStars(L.record(s, q)), 1);
+    assert.equal(L.record(s, q).due, '2026-09-30', '★2 still waits for another day');
+});
+test('間があかずに数えなかった日も、1回目は つぎの日に のこる', () => {
+    const s = L.fresh();
+    L.submit(s, q, true, at(), 1000);
+    assert.equal(L.submit(s, q, true, at() + 5000, 1000), 'practice');
+    assert.equal(L.submit(s, q, true, at('2026-10-05'), 1000), 'ready');
+});
+test('1回目のあとに まちがえたら、つぎの日は 1回目から', () => {
+    const s = L.fresh();
+    L.submit(s, q, true, at(), 1000);
+    L.submit(s, q, false, at() + 60000, 1000);
+    assert.equal(L.submit(s, q, true, at('2026-09-29'), 1000), 'first');
+});
+test('つぎの日の のぼり・くだり・ヒントでは ★1にならず、1回目は のこる', () => {
+    for (const kind of ['ordered', 'descending', 'hint']) {
+        const s = L.fresh();
+        L.submit(s, q, true, at(), 1000);
+        assert.equal(L.submit(s, q, true, at('2026-09-29'), 1000, kind), 'practice', kind);
+        s.serial += 5;
+        assert.equal(L.submit(s, q, true, at('2026-09-29') + 60000, 1000), 'ready', kind);
+    }
+});
 test('date-spaced 1/3/7 day checks are required for a star', () => { const s = L.fresh(); assert.equal(twice(s), 'ready'); s.serial += 5; assert.equal(L.submit(s, q, true, at('2026-09-29'), 1000), 'reviewed'); assert.equal(L.record(s, q).due, '2026-10-02'); s.serial += 5; assert.equal(L.submit(s, q, true, at('2026-09-30'), 1000), 'practice'); assert.equal(L.countMastered(s), 0); s.serial += 5; L.submit(s, q, true, at('2026-10-02'), 1000); assert.equal(L.record(s, q).due, '2026-10-09'); s.serial += 5; assert.equal(L.submit(s, q, true, at('2026-10-09'), 1000), 'mastered'); assert.equal(L.countMastered(s), 1); });
 test('wrong answers restart same-day learning and retain historical star', () => { const s = L.fresh(); twice(s); const r = L.record(s, q); r.mastered = true; r.stage = 4; L.submit(s, q, false, at() + 40000, 5000); assert.equal(r.hits, 0); assert.equal(r.stage, 0); assert.equal(r.mastered, true); assert.equal(r.repair, true); assert.equal(L.countMastered(s), 0); assert.equal(L.submit(s, q, true, at() + 41000, 1000), 'practice'); });
 test('introductory exposure cannot earn credit', () => { const s = L.fresh(); L.submit(s, q, true, at(), 1000, 'intro'); assert.equal(L.record(s, q).stage, 0); assert.equal(L.record(s, q).hits, 0); });
@@ -140,7 +167,8 @@ test('the map explains what earns the next star',()=>{
  const now=new Date('2026-11-16T12:00:00').getTime(),today='2026-11-16';
  assert.match(L.nextStep(undefined,now),/こたえて/);
  const r={attempts:3,correct:2,today,hits:1,stage:0,history:[{at:now,ok:true,ms:3000,kind:'random'}]};
- assert.match(L.nextStep(r,now),/あと 1かい/);
+ assert.equal(L.nextStep(r,now),'あと 1かい できたら ★1！（あいだに ほかの 5もん）');
+ assert.equal(L.nextStep(r,now+86400000),'きょう できたら ★1！','the first check is kept overnight');
  r.history.push({at:now,ok:false,ms:3000,kind:'random'});r.hits=0;
  assert.match(L.nextStep(r,now),/まちがえた/);assert.match(L.nextStep(r,now),/2かい/);
  Object.assign(r,{stage:1,due:'2026-11-17',stars:1});assert.equal(L.nextStep(r,now),'11月17日から また できたら ★2！');
