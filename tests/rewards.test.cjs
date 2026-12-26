@@ -497,3 +497,57 @@ test('9問とも ★1に なって クリアした段も、その日の 新し�
  for(const q of run)Object.assign(L.record(old,q),{attempts:2,correct:2,stage:2,hits:2,everReady:true,lastReview:'2026-12-20',today:'2026-12-20'});
  R.recordRun(old,'dan-2',answers('dan-2'),date);assert.equal(old.rewards.days[date]?.danClears||0,0,'a row cleared on an earlier day is not new');
 });
+
+test('new-row wait is shown only when a clear today defers another row',()=>{
+ const s=state(),date='2026-12-24',now=at(date);
+ Object.assign(s,{tutorial:true,focusDan:3,introduced:[2,3],ordered:[2,3],descended:[2,3]});
+ s.rewards.trail.cleared=[2,3];s.rewards.trail.mixed=[2,3].flatMap(a=>Array.from({length:9},(_,i)=>L.key(a,i+1)));
+ assert.equal(R.plan(s,now).nextTomorrow,undefined,'a regular first mix does not say tomorrow');
+ R.ensureDay(s,date).danClears=1;
+ assert.deepEqual([R.plan(s,now).kind,R.plan(s,now).nextTomorrow],['mix',true]);
+ reviewedToday(s,date);
+ const rest=R.plan(s,now);
+ assert.deepEqual([rest.kind,rest.rest,rest.nextTomorrow],['challenge',true,true]);
+ assert.equal(R.plan(s,at('2026-12-25')).nextTomorrow,undefined,'the wait ends tomorrow');
+ s.focusDan=4;
+ assert.equal(R.plan(s,now).nextTomorrow,undefined,'a row chosen by the player is not blocked');
+ s.focusDan=2;s.rewards.trail.cleared=[2];s.problems={};
+ assert.deepEqual([R.plan(s,now).next,R.plan(s,now).nextTomorrow],[true,undefined],'first clear still recommends a row');
+ const full=testReady();R.ensureDay(full,date).danClears=1;
+ assert.equal(R.plan(full,now).nextTomorrow,undefined,'there is no further row when all are cleared');
+ assert.equal(R.plan(state(),now).nextTomorrow,undefined,'tutorial is not subject to the wait');
+});
+test('mix result continuation uses the same next row, mix, test, and challenge as home',()=>{
+ const s=state(),date='2026-12-24',now=at(date);
+ Object.assign(s,{tutorial:true,focusDan:3,introduced:[2,3],ordered:[2,3],descended:[2,3]});
+ s.rewards.trail.cleared=[2,3];const prior=R.mixPlan(s,[2,3],now);
+ const shape=p=>[p.kind,p.dan,p.courseId,p.dans,p.next,p.detour,p.others,p.rest,p.test];
+ const check=(x,label)=>{const c=R.continuation(x,prior,now);assert.equal(c.label,label);assert.deepEqual(shape(c.plan),shape(R.plan(x,now)));return c.plan;};
+ assert.equal(check(s,'つぎの 10もん →').kind,'mix');
+ R.ensureDay(s,date).mixRounds=1;
+ assert.equal(check(s,'つぎの だんへ →').dan,4);
+ R.ensureDay(s,date).danClears=1;
+ s.rewards.trail.mixed=[2,3].flatMap(a=>Array.from({length:9},(_,i)=>L.key(a,i+1)));reviewedToday(s,date);
+ assert.equal(check(s,'つぎの れんしゅう →').rest,true);
+ s.focusDan=4;s.introduced.push(4);s.ordered.push(4);
+ assert.equal(check(s,'つぎの れんしゅう →').kind,'descending');
+ s.descended.push(4);R.ensureDay(s,date).rowMisses=[4,4];
+ const restDetour=check(s,'つぎの れんしゅう →');assert.equal(restDetour.detour,4);
+ Object.assign(L.record(s,{a:2,b:1}),{due:date,lastReview:'2026-12-21'});
+ const detour=check(s,'つぎの 10もん →');assert.equal(detour.detour,4);
+ const full=testReady();R.ensureDay(full,date).mixRounds=1;
+ assert.equal(check(full,'つぎの れんしゅう →').courseId,'final');
+ full.rewards.trail.passed=true;
+ assert.equal(check(full,'つぎの れんしゅう →').courseId,'all-81');
+ full.rewards.trail.passedAll=true;reviewedToday(full,date);full.rewards.trail.selected=[2,3];
+ Object.assign(L.record(full,{a:7,b:8}),{due:date,lastReview:'2026-12-21'});
+ assert.deepEqual(check(full,'つぎの 10もん →').dans,[2,3,7]);
+ assert.deepEqual(full.rewards.trail.selected,[2,3],'temporary wider mix does not change the selection');
+});
+test('picked challenge and manual rounds retain their existing continuation',()=>{
+ const s=state(),now=at('2026-12-24');
+ assert.deepEqual(R.continuation(s,{kind:'challenge',picked:true},now),{label:'だんを えらぶ →',plan:{kind:'route'}});
+ const manual={kind:'manual',dans:[8],count:10};
+ assert.equal(R.continuation(s,manual,now).plan,manual);
+ assert.equal(R.continuation(s,manual,now).label,'つぎの れんしゅう →');
+});
