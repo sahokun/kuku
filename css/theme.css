@@ -54,6 +54,9 @@ progress::-webkit-progress-value {background:var(--ink);border-radius:1px}progre
 #home #auto-description {font-size:10px;min-height:0;line-height:1.5;text-align:left;margin:0 0 9px}
 #auto-start {justify-content:center;min-height:50px;font-size:19px;letter-spacing:1px}
 .choose-course {width:100%;min-height:31px;font-size:11px;border:0;box-shadow:none;background:transparent;padding:5px;text-decoration:underline;text-underline-offset:3px}
+.choose-course-row {display:flex;align-items:center;justify-content:space-between;gap:6px}
+#next-row-note {margin:0;font-size:10px;line-height:1.4;color:var(--ink)}
+#next-row-note:not([hidden]) + .choose-course {width:auto;flex:none;padding-inline:0}
 .mission-shortcut {display:flex;align-items:center;gap:9px;flex:none;min-height:59px;padding:8px 11px;text-align:left;background:#fff8bb;border-radius:7px;box-shadow:none}
 .mission-shortcut>span:nth-child(2) {flex:1}.mission-shortcut strong {display:block;font-size:12px}.mission-shortcut small {display:block;font-size:9px;font-weight:700;margin-top:2px}
 .shortcut-icon {font-size:27px;color:#c94924}.mission-shortcut b {font-size:15px;white-space:nowrap}

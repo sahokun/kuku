@@ -358,9 +358,25 @@
         }
         // An open test comes after the day's first review mix, the same place a new row would take.
         const test = testPlan(s, now);
-        if (test && (reviewDone || d?.mixRounds >= 1)) return test;
-        if (review && reviewDone) return restPlan(s, now) || review;
-        return review || {kind:'route', title:'つぎの だんを えらぼう'};
+        const recommendation = test && (reviewDone || d?.mixRounds >= 1) ? test :
+            review && reviewDone ? restPlan(s, now) || review :
+            review || {kind:'route', title:'つぎの だんを えらぼう'};
+        // When another row exists but today's clear keeps it out of the recommendation,
+        // tell the child that they can choose a row themselves.
+        return next && review && d?.danClears ? {...recommendation, nextTomorrow: true} : recommendation;
+    }
+    /** The result button's label and destination use the same recommendation rule. */
+    function continuation(s, previous, now = Date.now()) {
+        if (previous?.kind === 'challenge' && previous.picked)
+            return {label:'だんを えらぶ →', plan:{kind:'route'}};
+        if (previous?.kind === 'manual')
+            return {label:'つぎの れんしゅう →', plan:previous};
+        const p = plan(s, now);
+        return {
+            label: p.next ? 'つぎの だんへ →' :
+                previous?.kind === 'mix' && p.kind === 'mix' ? 'つぎの 10もん →' : 'つぎの れんしゅう →',
+            plan: p
+        };
     }
     function estimate(s, p, now = Date.now()) {
         // Minutes per round from recent real play; null until there is enough history.
@@ -378,5 +394,5 @@
             return { date, number: i + 1, played: !!d?.answers, seal: !!d?.seal, ...(d || emptyDay()) };
         });
     }
-    return { fresh, restore, retrySlot, courses, course, available, questions, syncCalendar, ensureDay, missions, event, points, recordRun, route, calendar, cleared, selected, finalReady, rowPlan, mixPlan, finishMix, testPlan, hasProgressToday, widerMixPlan, restPlan, noteRound, rowRest, detourPlan, plan, nextDan, estimate };
+    return { fresh, restore, retrySlot, courses, course, available, questions, syncCalendar, ensureDay, missions, event, points, recordRun, route, calendar, cleared, selected, finalReady, rowPlan, mixPlan, finishMix, testPlan, hasProgressToday, widerMixPlan, restPlan, noteRound, rowRest, detourPlan, plan, continuation, nextDan, estimate };
 });

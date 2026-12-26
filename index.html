@@ -8,14 +8,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/base.css">
-  <link rel="stylesheet" href="css/home.css">
-  <link rel="stylesheet" href="css/game.css">
-  <link rel="stylesheet" href="css/screens.css">
-  <link rel="stylesheet" href="css/responsive.css">
-  <link rel="stylesheet" href="css/rewards.css">
-  <link rel="stylesheet" href="css/layout.css">
-  <link rel="stylesheet" href="css/theme.css">
+  <link rel="stylesheet" href="css/base.css?v=2026.12.26">
+  <link rel="stylesheet" href="css/home.css?v=2026.12.26">
+  <link rel="stylesheet" href="css/game.css?v=2026.12.26">
+  <link rel="stylesheet" href="css/screens.css?v=2026.12.26">
+  <link rel="stylesheet" href="css/responsive.css?v=2026.12.26">
+  <link rel="stylesheet" href="css/rewards.css?v=2026.12.26">
+  <link rel="stylesheet" href="css/layout.css?v=2026.12.26">
+  <link rel="stylesheet" href="css/theme.css?v=2026.12.26">
 </head>
 <body>
   <canvas id="background" aria-hidden="true"></canvas>
@@ -38,7 +38,7 @@
         <div class="row"><span class="recommend-tag">つぎは これ！</span><span id="round-estimate"></span></div>
         <h2 id="recommendation-title"></h2><p id="auto-description" class="help"></p>
         <button id="auto-start" class="primary big">はじめる <span>▶</span></button>
-        <button id="choose-course" data-open="route" class="choose-course">ほかの だんを えらぶ →</button>
+        <div id="choose-course-row" class="choose-course-row"><p id="next-row-note" hidden>あたらしい だんは また あした</p><button id="choose-course" data-open="route" class="choose-course">ほかの だんを えらぶ →</button></div>
       </div>
       <button data-open="missions" class="mission-shortcut"><span class="shortcut-icon" aria-hidden="true">✿</span><span><strong>きょうの めあて</strong><small id="home-mission-note">あそんで はなを さかせよう</small></span><b id="home-mission-count">0 / 3</b><span aria-hidden="true">›</span></button>
     </section>
@@ -181,9 +181,10 @@
     </nav>
     <dialog id="round-setup" aria-labelledby="round-setup-title"><p class="eyebrow">あそぶ じゅんび</p><h2 id="round-setup-title" tabindex="-1" autofocus></h2><label for="round-pace">こたえる じかん</label><select id="round-pace"><option value="auto">おまかせ</option><option value="first">はじめて（じかん なし）</option><option value="easy">やさしい（10びょう）</option><option value="normal">ふつう（5びょう）</option><option value="hard">むずかしい（3びょう）</option><option value="robot">ろぼっと（1.5びょう）</option></select><strong id="round-pace-preview"></strong><p id="round-pace-note" class="help"></p><p class="help">あそんでいる あいだは、じかんは かわらないよ。</p><button id="round-go" class="primary wide">はじめる ▶</button><button id="round-cancel" class="quiet wide">もどる</button></dialog>
     <dialog id="pause-dialog"><h2>ひとやすみ</h2><p>じかんは とまっているよ。</p><button id="resume" class="primary wide">つづける</button><button id="quit" class="quiet wide">はじめに もどる</button></dialog>
+    <dialog id="storage-conflict-dialog" aria-labelledby="storage-conflict-title"><h2 id="storage-conflict-title">きろくが かわったよ</h2><p>ほかの がめんで きろくが かわったよ。この がめんの まだ のこせていない きろくは、よみなおすと なくなるよ。</p><button id="storage-reload" class="primary wide">よみなおす</button></dialog>
     <dialog id="reset-dialog"><h2>さいしょから やりなおす</h2><p id="reset-message">きろくを ぜんぶ けして、さいしょから やりなおすよ。いい？</p><button id="reset-confirm" class="primary wide">けす</button><button id="reset-cancel" class="quiet wide">やめる</button></dialog>
   </main>
   <div id="reward-toast" role="status" hidden></div>
-  <script src="js/version.js"></script><script src="js/viewport.js"></script><script src="js/data.js"></script><script src="js/learning.js"></script><script src="js/rewards.js"></script><script src="js/results.js"></script><script src="js/store.js"></script><script src="js/voice-manifest.js"></script><script src="js/voice-files.js"></script><script src="js/sound.js"></script><script src="js/visuals.js"></script><script src="js/recitation.js"></script><script src="js/journey.js"></script><script src="js/diagnostics.js"></script><script src="js/app.js"></script>
+  <script src="js/version.js?v=2026.12.26"></script><script src="js/viewport.js?v=2026.12.26"></script><script src="js/data.js?v=2026.12.26"></script><script src="js/learning.js?v=2026.12.26"></script><script src="js/rewards.js?v=2026.12.26"></script><script src="js/results.js?v=2026.12.26"></script><script src="js/store.js?v=2026.12.26"></script><script src="js/voice-manifest.js?v=2026.12.26"></script><script src="js/voice-files.js?v=2026.12.26"></script><script src="js/sound.js?v=2026.12.26"></script><script src="js/visuals.js?v=2026.12.26"></script><script src="js/recitation.js?v=2026.12.26"></script><script src="js/journey.js?v=2026.12.26"></script><script src="js/diagnostics.js?v=2026.12.26"></script><script src="js/app.js?v=2026.12.26"></script>
 </body>
 </html>

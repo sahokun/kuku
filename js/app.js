@@ -1,5 +1,28 @@
 (() => {
     'use strict';
+    // A release can be opened while its HTML or scripts are still cached from an
+    // older release. Stop before installing game handlers or saving anything.
+    const requiredIds = ['choose-course-row', 'next-row-note', 'storage-conflict-dialog', 'storage-reload'];
+    if (typeof window.KukuStore?.checkCurrent !== 'function' ||
+        typeof window.KukuRewards?.continuation !== 'function' ||
+        requiredIds.some(id => !document.getElementById(id))) {
+        const notice = document.createElement('p');
+        notice.setAttribute('role', 'alert');
+        notice.textContent = 'あたらしい ばんを ひらくため、ほかの がめんを とじて よみなおしてね。';
+        const reload = document.createElement('button');
+        reload.type = 'button';
+        reload.className = 'primary wide';
+        reload.textContent = 'よみなおす';
+        reload.onclick = () => {
+            const url = new URL(window.location.href);
+            if (url.protocol === 'https:' || url.protocol === 'http:') {
+                url.searchParams.set('_reload', String(Date.now()));
+                window.location.replace(url.href);
+            } else window.location.reload();
+        };
+        (document.getElementById('app') || document.body).replaceChildren(notice, reload);
+        return;
+    }
     const R = KukuRewards, L = KukuLearning, store = KukuStore, s = store.state, sound = KukuSound, fx = KukuVisuals;
     const $ = id => document.getElementById(id);
     const data = new Map(KukuData.map(q => [L.key(q.a, q.b), q]));
@@ -11,9 +34,30 @@
     const RESULT_SCREENS = Object.freeze(['result', 'result-details', 'result-answers']);
     const journey = KukuJourney.create({ state: s, start, show, save });
     const names = { new: 'まだ これから', learning: 'れんしゅうちゅう', ready: 'きょうの かくにん OK', review: '日を あけて かくにんちゅう', mastered: 'しっかり おぼえた！', repair: 'もういちど おさらい' };
+    function storageStatus() {
+        $('storage-warning').hidden = store.available || store.conflicted;
+        $('storage-warning').textContent = store.invalid ? 'きろくを よめないよ。きろくは のこせないよ。' : 'きろくを のこせないよ。このがめんでは あそべるよ。';
+        if (!store.conflicted) return;
+        if (session && !session.paused) {
+            session.paused = true;
+            session.recitation?.pause();
+            fx.setPaused(true);
+        }
+        sound.stop();
+        sound.cancelSpeech();
+        const dialog = $('storage-conflict-dialog');
+        if (!dialog.open) dialog.showModal();
+    }
+    function storageConflict() {
+        store.checkCurrent();
+        if (!store.conflicted) return false;
+        storageStatus();
+        return true;
+    }
     function save(defer = false) {
-        if (defer) { store.queueSave(() => $('storage-warning').hidden = store.available); return; }
-        store.save(); $('storage-warning').hidden = store.available;
+        if (defer) { store.queueSave(storageStatus); return; }
+        store.save();
+        storageStatus();
     }
     function show(id, returning = false) {
         if (!returning && id !== screen && !roots.includes(id) && !['game', 'result', 'result-details', 'result-answers'].includes(id) && !['game', 'result', 'result-details', 'result-answers'].includes(screen)) backTargets[id] = screen;
@@ -88,9 +132,13 @@
         const p = R.plan(s), d = L.daily(s, L.day());
         sound.warm(voiceBanks(p));
         $('recommendation-title').textContent = p.title;
-        $('choose-course').hidden = p.kind === 'route';
+        $('choose-course-row').hidden = p.kind === 'route';
+        $('next-row-note').hidden = !p.nextTomorrow;
+        const choose = $('choose-course');
         // During the tutorial, say that choosing a row skips it (the route cards do so).
-        $('choose-course').textContent = s.tutorial ? 'ほかの だんを えらぶ →' : 'あそびかたを とばして だんを えらぶ →';
+        choose.textContent = p.nextTomorrow ? 'すきな だんへ →' : s.tutorial ? 'ほかの だんを えらぶ →' : 'あそびかたを とばして だんを えらぶ →';
+        if (p.nextTomorrow) choose.setAttribute('aria-describedby', 'next-row-note');
+        else choose.removeAttribute('aria-describedby');
         $('auto-start').textContent = p.kind === 'route' ? 'だんを えらぶ ▶' : p.kind === 'intro' ? 'きいてみる ▶' : 'はじめる ▶';
         const span = p.kind === 'intro' ? [2, 3] : R.estimate(s, p) || [2, 4];
         $('round-estimate').textContent = p.kind === 'route' ? 'すきな だんから' : `${p.count || 9}もん・やく ${span[0]}〜${minutes(span[1])}`;
@@ -117,6 +165,7 @@
         syncSound();
     }
     function start(p, chosenPace) {
+        if (storageConflict()) return;
         if (p.kind === 'route') { show('route'); return; }
         if (p.kind !== 'intro' && !chosenPace) {
             pendingPlan = p;
@@ -271,6 +320,7 @@
     }
     function hideDots() { $('dot-board').hidden = true; }
     function help() {
+        if (storageConflict()) return;
         if (!session || session.paused || screen !== 'game') return;
         if (session.phase === 'wait') { proceed(); return; }
         if (session.phase !== 'question') return;
@@ -290,6 +340,7 @@
         $('reveal').disabled = false;
     }
     function proceed() {
+        if (storageConflict()) return;
         if (!session || session.phase !== 'wait' || session.paused) return;
         delete $('game').dataset.wait;
         session.index++;
@@ -318,6 +369,7 @@
             $('feedback').textContent = 'あと 1つ おすか「こたえる」';
     }
     function answer(reveal, reason = 'shown') {
+        if (storageConflict()) return;
         if (!session || session.phase !== 'question' || session.paused)
             return;
         if (!reveal && session.input === '')
@@ -431,7 +483,7 @@
                 $('feedback').textContent = (repeatOnly || chant && name === 'listen') && active.status ? active.status : label;
             },
             onDone() {
-                if (session !== active || active.paused || active.recitation !== flow) return;
+                if (session !== active || active.paused || active.recitation !== flow || storageConflict()) return;
                 active.recitation = null;
                 journey.event({ type: 'recite', review: !intro && active.review });
                 if (intro) active.plan.dan === 1 ? startCopy() : advanceIntro();
@@ -534,10 +586,7 @@
     }
     /** 結果の「つづける」ボタンの文を返す。行き先は follow() と同じ判定。 */
     function continueLabel(p) {
-        if (p.kind === 'challenge' && p.picked) return 'だんを えらぶ →';
-        if (p.kind === 'manual') return 'つぎの れんしゅう →';
-        if (p.kind === 'mix') return R.plan(s).next ? 'つぎの だんへ →' : 'つぎの 10もん →';
-        return R.plan(s).next ? 'つぎの だんへ →' : 'つぎの れんしゅう →';
+        return R.continuation(s, p).label;
     }
     // Hinted answers are neither 'by yourself' nor wrong, so count them apart from the misses.
     function selfCorrectLine(round) {
@@ -564,16 +613,7 @@
     $('answers-prev').onclick = () => { answerPage--;renderAnswers(); };
     $('answers-next').onclick = () => { answerPage++;renderAnswers(); };
     function follow() {
-        const p = session?.plan;
-        // A score course picked from the challenge list goes back to choosing; a ばらばら or test the home card offered leads on to the next recommendation.
-        if (p?.kind === 'challenge' && p.picked) { show('route'); return; }
-        if (p?.kind === 'mix') { const nextPlan = R.plan(s); start(nextPlan.next ? nextPlan : R.mixPlan(s, p.dans)); return; }
-        if (p?.kind === 'manual')
-            start(p);
-        else {
-            const nextPlan = R.plan(s);
-            start(nextPlan);
-        }
+        start(R.continuation(s, session?.plan).plan);
     }
     function tick() {
         const now = performance.now(), dt = Math.max(0, Math.min(now - lastTick, 300));
@@ -597,10 +637,10 @@
         sound.stop();
         sound.cancelSpeech();
         save();
-        $('pause-dialog').showModal();
+        if (!store.conflicted) $('pause-dialog').showModal();
     }
     function resume() {
-        if (!session)
+        if (!session || storageConflict())
             return;
         $('pause-dialog').close();
         session.paused = false;
@@ -743,6 +783,7 @@
     $('brand').onclick = e => { e.preventDefault(); home(); };
     document.querySelectorAll('.back:not([data-open])').forEach(b => b.onclick = () => { const target = backTargets[screen] || 'home'; delete backTargets[screen]; show(target, true); });
     document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => show(b.dataset.open, b.classList.contains('back')));
+    $('choose-course').onclick = () => { show('route'); document.querySelector('[data-route-page="rows"]').click(); };
     $('sound').onclick = () => {
         s.settings.sound = !s.settings.sound;
         sound.update();
@@ -817,6 +858,8 @@
     $('setting-pace').onchange = () => { s.settings.pace = $('setting-pace').value; save(); };
     $('tutorial-replay').onclick = () => start({ kind: 'intro', dan: 1, count: 9 });
     let resetArmed = false;
+    $('data-reset').disabled = store.diagnostic;
+    if (store.diagnostic) $('data-reset').textContent = 'しらべる がめんでは きろくを けせないよ';
     $('data-reset').onclick = () => {
         resetArmed = false;
         $('reset-message').textContent = 'きろくを ぜんぶ けして、さいしょから やりなおすよ。いい？';
@@ -831,11 +874,16 @@
             $('reset-confirm').textContent = 'ほんとうに けす';
             return;
         }
-        store.reset();
-        location.reload();
+        if (store.reset()) location.reload();
+        else {
+            storageStatus();
+            $('reset-message').textContent = 'きろくを けせなかったよ。もういちど ためしてね。';
+        }
     };
+    $('storage-reload').onclick = () => location.reload();
+    $('storage-conflict-dialog').addEventListener('cancel', e => e.preventDefault());
     document.addEventListener('keydown', e => {
-        if (screen !== 'game')
+        if (store.conflicted || screen !== 'game')
             return;
         if (e.key === 'Escape') {
             e.preventDefault();
@@ -863,10 +911,15 @@
             sound.stop();
             sound.cancelSpeech();
             save();
+        } else {
+            store.checkCurrent();
+            storageStatus();
         }
         lastTick = performance.now();
     });
-    window.addEventListener('pagehide', () => { sound.stop(); sound.cancelSpeech(); save(); });
+    window.addEventListener('storage', () => { store.checkCurrent(); storageStatus(); });
+    window.addEventListener('pageshow', () => { store.checkCurrent(); storageStatus(); });
+    window.addEventListener('pagehide', () => { sound.stop(); sound.cancelSpeech(); store.save(); });
     setInterval(tick, 50);
     setInterval(() => {
         if (screen === 'game' && !session?.paused)
@@ -875,5 +928,5 @@
     renderManual();
     fx.setScene('home');
     renderHome();
-    $('storage-warning').hidden = store.available;
+    storageStatus();
 })();
